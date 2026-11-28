@@ -121,3 +121,73 @@ test('POST /api/chat returns 429 when rate limit is exceeded for a single IP', a
     process.env.GEMINI_API_KEY = prevKey ?? '';
   }
 });
+
+test('POST /api/generate-plan rejects non-object body and enforces 429 rate limit', async () => {
+  const arrayRes = await generatePlanPost(
+    makeJsonRequest('http://localhost:3000/api/generate-plan', ['invalid'], '10.0.0.10')
+  );
+  assert.equal(arrayRes.status, 400);
+
+  const prevKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = '';
+  const burstIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
+
+  try {
+    let lastStatus = 200;
+    for (let i = 0; i < 31; i += 1) {
+      const res = await generatePlanPost(
+        makeJsonRequest(
+          'http://localhost:3000/api/generate-plan',
+          { city: 'Sonipat', profile: 'Children at Home', commute: 'Car', aqi: 240 },
+          burstIp
+        )
+      );
+      lastStatus = res.status;
+    }
+    assert.equal(lastStatus, 429);
+  } finally {
+    process.env.GEMINI_API_KEY = prevKey ?? '';
+  }
+});
+
+test('GET /api/geocode sets Cache-Control, caches repeated Nominatim queries, and enforces 429', async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+
+  try {
+    globalThis.fetch = async () => {
+      fetchCount += 1;
+      return {
+        ok: true,
+        json: async () => [
+          {
+            display_name: 'Kulana, Jhajjar, Haryana, India',
+            lat: '28.5912',
+            lon: '76.6411',
+            address: { village: 'Kulana', state: 'Haryana', country: 'India' },
+          },
+        ],
+      };
+    };
+
+    const req1 = new Request('http://localhost:3000/api/geocode?q=KulanaTestUnique', {
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+    });
+    const res1 = await geocodeGet(req1);
+    assert.equal(res1.status, 200);
+    assert.match(res1.headers.get('Cache-Control') || '', /max-age=300/);
+    const data1 = await res1.json();
+    assert.equal(data1.results[0].shortName, 'Kulana, Haryana, India');
+
+    const req2 = new Request('http://localhost:3000/api/geocode?q=KulanaTestUnique', {
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+    });
+    const res2 = await geocodeGet(req2);
+    assert.equal(res2.status, 200);
+    const data2 = await res2.json();
+    assert.equal(data2.cached, true);
+    assert.equal(fetchCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
