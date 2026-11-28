@@ -172,8 +172,11 @@ export default function SetupSection({
                   setShowDropdown(true);
                 }}
                 placeholder="e.g., Sreeramnagar, Kulana, Jhajjar, Sonipat"
+                aria-label="Your village, town, or city"
+                aria-autocomplete="list"
+                aria-expanded={showDropdown && (searchingPlaces || suggestions.length > 0)}
                 autoComplete="off"
-                className="w-full rounded-xl border-[1.5px] border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none transition"
+                className="w-full rounded-xl border-[1.5px] border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition"
               />
 
               {/* Live Autocomplete Dropdown */}
@@ -213,17 +216,18 @@ export default function SetupSection({
               type="button"
               onClick={onUseMyLocation}
               disabled={gpsLoading || liveAqiLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 disabled:opacity-60 whitespace-nowrap transition"
+              aria-label="Use my current GPS location"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:opacity-60 whitespace-nowrap transition"
               title="Use your device GPS to detect your current village or city"
             >
               {gpsLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                <span role="status" aria-live="polite" className="inline-flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   Locating…
-                </>
+                </span>
               ) : (
                 <>
-                  <LocateFixed className="w-4 h-4" />
+                  <LocateFixed className="w-4 h-4" aria-hidden="true" />
                   Use My Location
                 </>
               )}
@@ -233,16 +237,17 @@ export default function SetupSection({
               type="button"
               onClick={onFetchLiveAqi}
               disabled={liveAqiLoading || gpsLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-slate-200/80 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 hover:border-emerald-700 disabled:opacity-60 whitespace-nowrap transition"
+              aria-label="Check live air quality for selected location"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-slate-200/80 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:opacity-60 whitespace-nowrap transition"
             >
               {liveAqiLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                <span role="status" aria-live="polite" className="inline-flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   Fetching…
-                </>
+                </span>
               ) : (
                 <>
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
                   Check Live Air
                 </>
               )}
@@ -289,8 +294,9 @@ export default function SetupSection({
                 <button
                   key={item.value}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onProfileChange(item.value)}
-                  className={`text-left px-3.5 py-2.5 rounded-xl border-[1.5px] transition ${
+                  className={`text-left px-3.5 py-2.5 rounded-xl border-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${
                     isSelected
                       ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm'
                       : 'bg-slate-50/70 border-slate-200/80 text-slate-700 hover:border-emerald-700 hover:text-emerald-900'
@@ -317,20 +323,24 @@ export default function SetupSection({
             How Do You Travel?
           </span>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Daily Commute">
-            {COMMUTE_OPTIONS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => onCommuteChange(item)}
-                className={`px-3.5 py-2 rounded-xl border-[1.5px] text-sm font-semibold transition ${
-                  commute === item
-                    ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm'
-                    : 'bg-slate-50/70 border-slate-200/80 text-slate-600 hover:border-emerald-700 hover:text-emerald-900'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
+            {COMMUTE_OPTIONS.map((item) => {
+              const isSelected = commute === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onCommuteChange(item)}
+                  className={`px-3.5 py-2 rounded-xl border-[1.5px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${
+                    isSelected
+                      ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm'
+                      : 'bg-slate-50/70 border-slate-200/80 text-slate-600 hover:border-emerald-700 hover:text-emerald-900'
+                  }`}
+                >
+                  {item}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -344,16 +354,17 @@ export default function SetupSection({
           type="button"
           onClick={onGeneratePlan}
           disabled={isGenerating}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 border border-amber-300/40 px-7 py-3 text-sm font-extrabold text-amber-300 shadow-md disabled:opacity-70 transition"
+          aria-label="Start journey and generate personalized daily air plan"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 border border-amber-300/40 px-7 py-3 text-sm font-extrabold text-amber-300 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:opacity-70 transition"
         >
           {isGenerating ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+            <span role="status" aria-live="polite" className="inline-flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               Making Your Plan…
-            </>
+            </span>
           ) : (
             <>
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
               Start Journey
             </>
           )}

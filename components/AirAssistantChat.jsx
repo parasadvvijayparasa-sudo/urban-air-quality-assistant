@@ -117,14 +117,14 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       </div>
 
       {/* Quick Starter Prompts */}
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Quick question suggestions">
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}
             type="button"
             disabled={loading}
             onClick={() => sendMessage(q)}
-            className="text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200/80 bg-slate-50 text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 transition"
+            className="text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200/80 bg-slate-50 text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition"
           >
             {q}
           </button>
@@ -132,7 +132,12 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       </div>
 
       {/* Messages Window */}
-      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 max-h-80 overflow-y-auto flex flex-col gap-3 mb-4">
+      <div
+        role="log"
+        aria-live="polite"
+        aria-label="Air Helper conversation"
+        className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 max-h-80 overflow-y-auto flex flex-col gap-3 mb-4"
+      >
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
           return (
@@ -141,6 +146,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
               className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}
             >
               <div
+                aria-hidden="true"
                 className={`w-8 h-8 rounded-xl grid place-items-center shrink-0 ${
                   isUser
                     ? 'bg-emerald-800 text-white'
@@ -163,8 +169,12 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
         })}
 
         {loading && (
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 pl-1">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 text-xs font-medium text-slate-500 pl-1"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             Air Assistant is thinking…
           </div>
         )}
@@ -182,15 +192,17 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          aria-label="Ask a question about your local air quality"
           placeholder="Ask a question (e.g., Can my kids play outside at 4 PM?)"
-          className="w-full rounded-xl border-[1.5px] border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none transition"
+          className="w-full rounded-xl border-[1.5px] border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition shrink-0"
+          aria-label="Send question to Air Helper"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:opacity-50 transition shrink-0"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">Ask</span>
         </button>
       </form>

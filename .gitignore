@@ -4,6 +4,7 @@ node_modules/
 # Next.js build & output
 .next/
 out/
+unveo-out/
 
 # Local environment secrets (never commit GEMINI_API_KEY)
 .env*.local

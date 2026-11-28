@@ -1,9 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server.js';
+import { checkRateLimit, getClientIp, sanitizeText, TTLCache } from '../../../lib/security.js';
 
 const NOMINATIM_HEADERS = {
   'User-Agent': 'UrbanAirQualityAssistant/1.0 (contact@urban-air-quality.local)',
   Accept: 'application/json',
 };
+
+const geocodeCache = new TTLCache(300);
+const GEOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 function formatShortName(address = {}, fallbackDisplay = '') {
   const local =
@@ -20,8 +24,17 @@ function formatShortName(address = {}, fallbackDisplay = '') {
 }
 
 export async function GET(request) {
+  const ip = getClientIp(request);
+  const { allowed } = checkRateLimit(`geocode:${ip}`, { limit: 60, windowMs: 60_000 });
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many location requests. Please wait a moment.', results: [] },
+      { status: 429 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get('q') || '').trim();
+  const q = sanitizeText(searchParams.get('q') || '', 120);
   const lat = searchParams.get('lat');
   const lon = searchParams.get('lon');
 
@@ -31,8 +44,21 @@ export async function GET(request) {
   if (lat != null && lon != null) {
     const numLat = Number(lat);
     const numLon = Number(lon);
-    if (!Number.isFinite(numLat) || !Number.isFinite(numLon)) {
+    if (
+      !Number.isFinite(numLat) ||
+      !Number.isFinite(numLon) ||
+      numLat < -90 ||
+      numLat > 90 ||
+      numLon < -180 ||
+      numLon > 180
+    ) {
       return NextResponse.json({ error: 'Invalid lat/lon coordinates.' }, { status: 400 });
+    }
+
+    const revKey = `rev:${numLat.toFixed(3)},${numLon.toFixed(3)}`;
+    const cachedRev = geocodeCache.get(revKey);
+    if (cachedRev) {
+      return NextResponse.json({ ...cachedRev, cached: true });
     }
 
     try {
@@ -44,7 +70,7 @@ export async function GET(request) {
         const gData = await gRes.json();
         const first = gData?.results?.[0];
         if (first) {
-          return NextResponse.json({
+          const payload = {
             provider: 'google',
             result: {
               label: first.formatted_address,
@@ -52,19 +78,24 @@ export async function GET(request) {
               lat: numLat,
               lon: numLon,
             },
-          });
+          };
+          geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
+          return NextResponse.json(payload);
         }
       }
 
       const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${numLat}&lon=${numLon}`;
       const nomRes = await fetch(nomUrl, { headers: NOMINATIM_HEADERS });
       if (!nomRes.ok) {
-        throw new Error(`Nominatim reverse returned ${nomRes.status}`);
+        throw new Error('Nominatim reverse lookup failed');
       }
       const nomData = await nomRes.json();
-      const shortName = formatShortName(nomData?.address, nomData?.display_name || `${numLat.toFixed(4)}, ${numLon.toFixed(4)}`);
+      const shortName = formatShortName(
+        nomData?.address,
+        nomData?.display_name || `${numLat.toFixed(4)}, ${numLon.toFixed(4)}`
+      );
 
-      return NextResponse.json({
+      const payload = {
         provider: 'nominatim',
         result: {
           label: nomData?.display_name || shortName,
@@ -72,18 +103,23 @@ export async function GET(request) {
           lat: numLat,
           lon: numLon,
         },
-      });
-    } catch (err) {
-      return NextResponse.json(
-        { error: err?.message || 'Reverse geocoding failed.' },
-        { status: 502 }
-      );
+      };
+      geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
+      return NextResponse.json(payload);
+    } catch {
+      return NextResponse.json({ error: 'Location lookup failed.' }, { status: 502 });
     }
   }
 
   // Forward Search (Autocomplete for any village, town, or city)
   if (!q || q.length < 2) {
     return NextResponse.json({ results: [], provider: googleKey ? 'google' : 'nominatim' });
+  }
+
+  const fwdKey = `fwd:${q.toLowerCase()}`;
+  const cachedFwd = geocodeCache.get(fwdKey);
+  if (cachedFwd) {
+    return NextResponse.json({ ...cachedFwd, cached: true });
   }
 
   try {
@@ -100,7 +136,9 @@ export async function GET(request) {
           lat: item.geometry?.location?.lat,
           lon: item.geometry?.location?.lng,
         }));
-        return NextResponse.json({ results, provider: 'google' });
+        const payload = { results, provider: 'google' };
+        geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
+        return NextResponse.json(payload);
       }
     }
 
@@ -109,7 +147,7 @@ export async function GET(request) {
     )}`;
     const nomRes = await fetch(nomUrl, { headers: NOMINATIM_HEADERS });
     if (!nomRes.ok) {
-      throw new Error(`Nominatim search returned ${nomRes.status}`);
+      throw new Error('Nominatim search failed');
     }
     const nomData = await nomRes.json();
 
@@ -123,10 +161,12 @@ export async function GET(request) {
       };
     });
 
-    return NextResponse.json({ results, provider: 'nominatim' });
-  } catch (err) {
+    const payload = { results, provider: 'nominatim' };
+    geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
+    return NextResponse.json(payload);
+  } catch {
     return NextResponse.json(
-      { error: err?.message || 'Location search failed.', results: [] },
+      { error: 'Location search unavailable right now.', results: [] },
       { status: 502 }
     );
   }

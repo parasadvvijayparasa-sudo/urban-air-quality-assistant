@@ -1,8 +1,21 @@
-import { NextResponse } from 'next/server';
-import { buildMockPlan } from '@/lib/fallback';
-import { callGeminiWithFallback } from '@/lib/gemini';
+import { NextResponse } from 'next/server.js';
+import { buildMockPlan } from '../../../lib/fallback.js';
+import { callGeminiWithFallback } from '../../../lib/gemini.js';
+import { checkRateLimit, getClientIp, sanitizeText, TTLCache } from '../../../lib/security.js';
+
+const planCache = new TTLCache(150);
+const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export async function POST(request) {
+  const ip = getClientIp(request);
+  const { allowed } = checkRateLimit(`plan:${ip}`, { limit: 30, windowMs: 60_000 });
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment and try again.' },
+      { status: 429 }
+    );
+  }
+
   let body;
   try {
     body = await request.json();
@@ -10,20 +23,33 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
 
-  const city = (body?.city || 'Sonipat, Delhi NCR').trim();
-  const profile = body?.profile || 'Kids';
-  const commute = body?.commute || 'Petrol/Diesel Car';
-  const aqi = Number(body?.aqi) || 312;
-  const aqiLabel = body?.aqiLabel || 'Very Poor';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
+  }
+
+  const city = sanitizeText(body.city, 120) || 'Sonipat, Delhi NCR';
+  const profile = sanitizeText(body.profile, 60) || 'Children at Home';
+  const commute = sanitizeText(body.commute, 60) || 'Car';
+  const rawAqi = Number(body.aqi);
+  const aqi = Number.isFinite(rawAqi) ? Math.min(999, Math.max(0, Math.round(rawAqi))) : 312;
+  const aqiLabel = sanitizeText(body.aqiLabel, 40) || 'Very Poor Air';
+
+  const cacheKey = `${city.toLowerCase()}|${profile.toLowerCase()}|${commute.toLowerCase()}|${aqi}`;
+  const cached = planCache.get(cacheKey);
+  if (cached) {
+    return NextResponse.json({ ...cached, cached: true });
+  }
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
   if (!apiKey) {
-    return NextResponse.json({
+    const result = {
       plan: buildMockPlan({ city, profile, commute, aqi, aqiLabel }),
       source: 'fallback',
       fallbackReason: 'GEMINI_API_KEY is not set in .env.local',
-    });
+    };
+    planCache.set(cacheKey, result, PLAN_CACHE_TTL_MS);
+    return NextResponse.json(result);
   }
 
   const prompt = `You are a friendly, helpful air-quality assistant writing for everyday families and school kids.
@@ -95,17 +121,21 @@ STRICT LANGUAGE RULES:
       throw new Error('Unexpected Gemini JSON structure.');
     }
 
-    return NextResponse.json({
+    const result = {
       plan: parsed,
       source: 'gemini',
       model,
       fallbackReason: null,
-    });
-  } catch (err) {
-    return NextResponse.json({
+    };
+    planCache.set(cacheKey, result, PLAN_CACHE_TTL_MS);
+    return NextResponse.json(result);
+  } catch {
+    const fallbackResult = {
       plan: buildMockPlan({ city, profile, commute, aqi, aqiLabel }),
       source: 'fallback',
-      fallbackReason: err?.message || 'All Gemini models failed; using smart fallback.',
-    });
+      fallbackReason: 'Live AI service unavailable; using smart backup plan.',
+    };
+    planCache.set(cacheKey, fallbackResult, 60_000);
+    return NextResponse.json(fallbackResult);
   }
 }
