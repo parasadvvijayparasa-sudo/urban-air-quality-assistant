@@ -69,3 +69,17 @@ Every winter, families—especially households with **children, older parents, a
    npm run dev
    ```
    Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+4. **Run the test suite:**
+   ```bash
+   npm test
+   ```
+
+---
+
+## 5. Testing, Accessibility, Security & Performance
+
+- **Automated Tests (`node --test`):** Unit and API route tests in [`tests/fallback-and-security.test.mjs`](tests/fallback-and-security.test.mjs) and [`tests/api-routes.test.mjs`](tests/api-routes.test.mjs) verify `/api/generate-plan`, `/api/chat`, `/api/geocode`, caching, rate limiting, and fallback logic with zero extra dependencies.
+- **Accessibility:** Semantic HTML landmarks, `aria-pressed` toggle chips, `aria-live="polite"` status and chat regions, and visible `focus-visible` keyboard rings across all controls.
+- **Security:** Server-side input sanitization, length limits, in-memory rate limiting ([`lib/security.js`](lib/security.js)), and HTTP security headers in [`next.config.mjs`](next.config.mjs).
+- **Efficiency:** Short-lived in-memory `TTLCache` on `/api/generate-plan` (5 min) and `/api/geocode` (10 min) so repeated queries respond instantly.
