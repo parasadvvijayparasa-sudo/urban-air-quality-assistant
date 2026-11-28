@@ -172,7 +172,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center gap-2 text-xs font-medium text-slate-500 pl-1"
+            className="flex items-center gap-2 text-xs font-medium text-slate-600 pl-1"
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             Air Assistant is thinking…

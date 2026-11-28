@@ -98,3 +98,26 @@ test('GET /api/geocode validates coordinates and short queries', async () => {
   const badCoordRes = await geocodeGet(badCoordReq);
   assert.equal(badCoordRes.status, 400);
 });
+
+test('POST /api/chat returns 429 when rate limit is exceeded for a single IP', async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = '';
+  const burstIp = `192.0.2.${Math.floor(Math.random() * 200) + 1}`;
+
+  try {
+    let lastStatus = 200;
+    for (let i = 0; i < 31; i += 1) {
+      const res = await chatPost(
+        makeJsonRequest(
+          'http://localhost:3000/api/chat',
+          { message: 'Is it safe to walk?', context: { city: 'Sonipat', aqi: 200 } },
+          burstIp
+        )
+      );
+      lastStatus = res.status;
+    }
+    assert.equal(lastStatus, 429);
+  } finally {
+    process.env.GEMINI_API_KEY = prevKey ?? '';
+  }
+});

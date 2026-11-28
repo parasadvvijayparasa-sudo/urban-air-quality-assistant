@@ -55,10 +55,19 @@ test('checkRateLimit blocks requests over the configured limit', () => {
   assert.equal(checkRateLimit(key, { limit: 2, windowMs: 10_000 }).allowed, false);
 });
 
-test('TTLCache stores and expires entries', async () => {
-  const cache = new TTLCache(10);
-  cache.set('k1', { ok: true }, 50);
-  assert.deepEqual(cache.get('k1'), { ok: true });
-  await new Promise((r) => setTimeout(r, 70));
+test('TTLCache stores, expires, and evicts oldest entry when maxEntries is reached', async () => {
+  const cache = new TTLCache(2);
+  cache.set('k1', { n: 1 }, 5_000);
+  cache.set('k2', { n: 2 }, 5_000);
+  cache.set('k3', { n: 3 }, 5_000);
+
   assert.equal(cache.get('k1'), null);
+  assert.deepEqual(cache.get('k2'), { n: 2 });
+  assert.deepEqual(cache.get('k3'), { n: 3 });
+
+  const shortCache = new TTLCache(10);
+  shortCache.set('exp', { ok: true }, 40);
+  assert.deepEqual(shortCache.get('exp'), { ok: true });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(shortCache.get('exp'), null);
 });

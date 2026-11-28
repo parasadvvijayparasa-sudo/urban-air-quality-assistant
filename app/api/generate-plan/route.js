@@ -3,7 +3,7 @@ import { buildMockPlan } from '../../../lib/fallback.js';
 import { callGeminiWithFallback } from '../../../lib/gemini.js';
 import { checkRateLimit, getClientIp, sanitizeText, TTLCache } from '../../../lib/security.js';
 
-const planCache = new TTLCache(150);
+const planCache = new TTLCache(100);
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export async function POST(request) {

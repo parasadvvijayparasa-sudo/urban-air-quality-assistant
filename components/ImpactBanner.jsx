@@ -8,16 +8,16 @@ export default function ImpactBanner({ summary, source }) {
   return (
     <section
       className="rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-white p-5 sm:p-6 mb-6 shadow-md flex flex-wrap items-center justify-between gap-5"
-      aria-label="Direct Daily Impact Summary"
+      aria-labelledby="impact-heading"
     >
       <div className="max-w-xl">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">
-          <ShieldCheck className="w-4 h-4 text-amber-300" />
+          <ShieldCheck className="w-4 h-4 text-amber-300" aria-hidden="true" />
           <span>
             Step 3 · {source === 'gemini' ? 'Live Gemini AI' : 'Smart Backup Plan'}
           </span>
         </div>
-        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-amber-300 mb-1.5">
+        <h2 id="impact-heading" className="font-display text-xl sm:text-2xl font-extrabold text-amber-300 mb-1.5">
           Impact of Your Choice
         </h2>
         <p className="text-base sm:text-lg font-semibold leading-snug text-emerald-50">

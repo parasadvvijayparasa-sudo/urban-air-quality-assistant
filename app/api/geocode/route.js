@@ -6,8 +6,11 @@ const NOMINATIM_HEADERS = {
   Accept: 'application/json',
 };
 
-const geocodeCache = new TTLCache(300);
+const geocodeCache = new TTLCache(100);
 const GEOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEOCODE_CACHE_HEADERS = {
+  'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+};
 
 function formatShortName(address = {}, fallbackDisplay = '') {
   const local =
@@ -58,7 +61,7 @@ export async function GET(request) {
     const revKey = `rev:${numLat.toFixed(3)},${numLon.toFixed(3)}`;
     const cachedRev = geocodeCache.get(revKey);
     if (cachedRev) {
-      return NextResponse.json({ ...cachedRev, cached: true });
+      return NextResponse.json({ ...cachedRev, cached: true }, { headers: GEOCODE_CACHE_HEADERS });
     }
 
     try {
@@ -80,7 +83,7 @@ export async function GET(request) {
             },
           };
           geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
-          return NextResponse.json(payload);
+          return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
         }
       }
 
@@ -105,7 +108,7 @@ export async function GET(request) {
         },
       };
       geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
-      return NextResponse.json(payload);
+      return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
     } catch {
       return NextResponse.json({ error: 'Location lookup failed.' }, { status: 502 });
     }
@@ -119,7 +122,7 @@ export async function GET(request) {
   const fwdKey = `fwd:${q.toLowerCase()}`;
   const cachedFwd = geocodeCache.get(fwdKey);
   if (cachedFwd) {
-    return NextResponse.json({ ...cachedFwd, cached: true });
+    return NextResponse.json({ ...cachedFwd, cached: true }, { headers: GEOCODE_CACHE_HEADERS });
   }
 
   try {
@@ -138,7 +141,7 @@ export async function GET(request) {
         }));
         const payload = { results, provider: 'google' };
         geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
-        return NextResponse.json(payload);
+        return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
       }
     }
 
@@ -163,7 +166,7 @@ export async function GET(request) {
 
     const payload = { results, provider: 'nominatim' };
     geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
-    return NextResponse.json(payload);
+    return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
   } catch {
     return NextResponse.json(
       { error: 'Location search unavailable right now.', results: [] },

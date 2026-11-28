@@ -59,7 +59,7 @@ export default function SetupSection({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Debounced autocomplete search via /api/geocode
+  // Debounced (300ms) autocomplete search via /api/geocode with AbortController
   useEffect(() => {
     if (skipNextFetchRef.current) {
       skipNextFetchRef.current = false;
@@ -72,20 +72,30 @@ export default function SetupSection({
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearchingPlaces(true);
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
         setSuggestions(Array.isArray(data?.results) ? data.results : []);
-      } catch {
-        setSuggestions([]);
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          setSuggestions([]);
+        }
       } finally {
-        setSearchingPlaces(false);
+        if (!controller.signal.aborted) {
+          setSearchingPlaces(false);
+        }
       }
-    }, 320);
+    }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [city]);
 
   const handleChooseSuggestion = (place) => {
@@ -151,7 +161,7 @@ export default function SetupSection({
               <MapPin className="w-4 h-4 text-emerald-800" />
               Your Village, Town, or City
             </span>
-            <span className="text-xs font-medium text-slate-500">
+            <span id="city-helper" className="text-xs font-medium text-slate-600">
               {liveAqiInfo
                 ? `Live: ${liveAqiInfo.resolvedName}${
                     liveAqiInfo.pm25 != null ? ` · Fine Dust: ${liveAqiInfo.pm25}` : ''
@@ -167,12 +177,21 @@ export default function SetupSection({
                 type="text"
                 value={city}
                 onFocus={() => setShowDropdown(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setShowDropdown(false);
+                  } else if (e.key === 'Enter' && showDropdown && suggestions.length > 0) {
+                    e.preventDefault();
+                    handleChooseSuggestion(suggestions[0]);
+                  }
+                }}
                 onChange={(e) => {
                   onCityChange(e.target.value);
                   setShowDropdown(true);
                 }}
                 placeholder="e.g., Sreeramnagar, Kulana, Jhajjar, Sonipat"
                 aria-label="Your village, town, or city"
+                aria-describedby={liveAqiError ? 'city-helper city-error' : 'city-helper'}
                 aria-autocomplete="list"
                 aria-expanded={showDropdown && (searchingPlaces || suggestions.length > 0)}
                 autoComplete="off"
@@ -183,8 +202,12 @@ export default function SetupSection({
               {showDropdown && (searchingPlaces || suggestions.length > 0) && (
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl border border-slate-200/80 bg-white shadow-lg overflow-hidden">
                   {searchingPlaces && suggestions.length === 0 ? (
-                    <div className="px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="px-4 py-3 text-xs text-slate-600 flex items-center gap-2"
+                    >
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       Searching villages &amp; cities…
                     </div>
                   ) : (
@@ -194,14 +217,14 @@ export default function SetupSection({
                           <button
                             type="button"
                             onClick={() => handleChooseSuggestion(place)}
-                            className="w-full text-left px-4 py-2.5 hover:bg-emerald-50 border-b last:border-b-0 border-slate-100 transition flex items-start gap-2.5"
+                            className="w-full text-left px-4 py-2.5 hover:bg-emerald-50 focus-visible:outline-none focus-visible:bg-emerald-50 border-b last:border-b-0 border-slate-100 transition flex items-start gap-2.5"
                           >
-                            <MapPin className="w-4 h-4 text-emerald-800 mt-0.5 shrink-0" />
+                            <MapPin className="w-4 h-4 text-emerald-800 mt-0.5 shrink-0" aria-hidden="true" />
                             <div className="min-w-0">
                               <div className="text-sm font-semibold text-slate-900 truncate">
                                 {place.shortName}
                               </div>
-                              <div className="text-xs text-slate-500 truncate">{place.label}</div>
+                              <div className="text-xs text-slate-600 truncate">{place.label}</div>
                             </div>
                           </button>
                         </li>
@@ -253,7 +276,11 @@ export default function SetupSection({
               )}
             </button>
           </div>
-          {liveAqiError && <p className="text-xs font-medium text-red-700">{liveAqiError}</p>}
+          {liveAqiError && (
+            <p id="city-error" role="alert" className="text-xs font-medium text-red-700">
+              {liveAqiError}
+            </p>
+          )}
 
           {/* Compact Map Preview Card */}
           {mapEmbedUrl && (

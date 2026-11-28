@@ -65,7 +65,7 @@ export default function ActionPlanSection({ plan }) {
                   <h3 className="font-display text-lg font-bold text-slate-900">
                     {category.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-500">{category.subtitle}</p>
+                  <p className="text-xs sm:text-sm text-slate-600">{category.subtitle}</p>
                 </div>
               </div>
 
@@ -81,16 +81,16 @@ export default function ActionPlanSection({ plan }) {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-emerald-800 grid place-items-center shrink-0">
-                            <CardIcon className="w-4 h-4" />
+                            <CardIcon className="w-4 h-4" aria-hidden="true" />
                           </div>
                           <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
                             {card.impactBadge}
                           </span>
                         </div>
 
-                        <h4 className="font-display text-base font-bold text-slate-900 mt-3">
+                        <p className="font-display text-base font-bold text-slate-900 mt-3">
                           {card.title}
-                        </h4>
+                        </p>
                         <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                           {card.action}
                         </p>

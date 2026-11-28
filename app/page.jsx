@@ -184,7 +184,7 @@ export default function HomePage() {
   };
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
       <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3.5">
           <div
@@ -230,39 +230,41 @@ export default function HomePage() {
       </header>
 
       {/* Step 1: Household & Location Setup */}
-      <SetupSection
-        city={city}
-        onCityChange={setCity}
-        coords={coords}
-        onSelectPlace={handleSelectPlace}
-        onUseMyLocation={handleUseMyLocation}
-        gpsLoading={gpsLoading}
-        profile={profile}
-        onProfileChange={setProfile}
-        commute={commute}
-        onCommuteChange={setCommute}
-        aqi={aqi}
-        onFetchLiveAqi={handleFetchLiveAqi}
-        liveAqiLoading={liveAqiLoading}
-        liveAqiInfo={liveAqiInfo}
-        liveAqiError={liveAqiError}
-        onGeneratePlan={() => runPlanGeneration()}
-        isGenerating={isGenerating}
-      />
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+        <SetupSection
+          city={city}
+          onCityChange={setCity}
+          coords={coords}
+          onSelectPlace={handleSelectPlace}
+          onUseMyLocation={handleUseMyLocation}
+          gpsLoading={gpsLoading}
+          profile={profile}
+          onProfileChange={setProfile}
+          commute={commute}
+          onCommuteChange={setCommute}
+          aqi={aqi}
+          onFetchLiveAqi={handleFetchLiveAqi}
+          liveAqiLoading={liveAqiLoading}
+          liveAqiInfo={liveAqiInfo}
+          liveAqiError={liveAqiError}
+          onGeneratePlan={() => runPlanGeneration()}
+          isGenerating={isGenerating}
+        />
 
-      {/* Step 2: GenAI Personalized Action Plan */}
-      {planResult && <ActionPlanSection plan={planResult.plan} />}
+        {/* Step 2: GenAI Personalized Action Plan */}
+        {planResult && <ActionPlanSection plan={planResult.plan} />}
 
-      {/* Step 3: Direct Impact Explainer (Summary Banner) */}
-      {planResult && <ImpactBanner summary={planResult.plan?.summary} source={planResult.source} />}
+        {/* Step 3: Direct Impact Explainer (Summary Banner) */}
+        {planResult && <ImpactBanner summary={planResult.plan?.summary} source={planResult.source} />}
 
-      {/* Step 4: Ask the Air Assistant */}
-      <AirAssistantChat city={city} profile={profile} commute={commute} aqi={aqi} />
+        {/* Step 4: Ask the Air Assistant */}
+        <AirAssistantChat city={city} profile={profile} commute={commute} aqi={aqi} />
+      </main>
 
-      <footer className="mt-8 text-center text-xs text-[#6c8079]">
+      <footer className="mt-8 text-center text-xs text-slate-600">
         Urban Air Quality Assistant · Built for H2S × Google for Developers PromptWars · No login
         required
       </footer>
-    </main>
+    </div>
   );
 }
