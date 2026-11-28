@@ -34,7 +34,7 @@ const CATEGORY_ICONS = {
 };
 
 export default function ActionPlanSection({ plan }) {
-  if (!plan) return null;
+  if (!plan || !Array.isArray(plan.categories)) return null;
 
   return (
     <section className="mb-6" aria-labelledby="plan-heading">
@@ -52,62 +52,66 @@ export default function ActionPlanSection({ plan }) {
       </div>
 
       <div className="flex flex-col gap-5">
-        {plan.categories.map((category) => {
+        {plan.categories.map((category, categoryIndex) => {
           const CategoryIcon = CATEGORY_ICONS[category.id] || Sparkles;
+          const categoryHeadingId = `plan-category-${category.id || categoryIndex}`;
+          if (!Array.isArray(category.cards)) return null;
 
           return (
-            <div
-              key={category.id}
+            <section
+              key={category.id || categoryIndex}
               className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm"
+              aria-labelledby={categoryHeadingId}
             >
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 grid place-items-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 grid place-items-center shrink-0" aria-hidden="true">
                   <CategoryIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-display text-lg font-bold text-slate-900">
+                  <h3 id={categoryHeadingId} className="font-display text-lg font-bold text-slate-900">
                     {category.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-600">{category.subtitle}</p>
+                  {category.subtitle && <p className="text-xs sm:text-sm text-slate-600">{category.subtitle}</p>}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
                 {category.cards.map((card, idx) => {
                   const CardIcon = CARD_ICONS[card.icon] || Leaf;
-
                   return (
                     <article
-                      key={`${category.id}-${idx}`}
+                      key={`${category.id || categoryIndex}-${idx}`}
                       className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-col justify-between gap-3 hover:bg-white hover:shadow-sm transition"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-emerald-800 grid place-items-center shrink-0">
-                            <CardIcon className="w-4 h-4" aria-hidden="true" />
+                          <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-emerald-800 grid place-items-center shrink-0" aria-hidden="true">
+                            <CardIcon className="w-4 h-4" />
                           </div>
-                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
-                            {card.impactBadge}
-                          </span>
+                          {card.impactBadge && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">
+                              {card.impactBadge}
+                            </span>
+                          )}
                         </div>
 
-                        <p className="font-display text-base font-bold text-slate-900 mt-3">
+                        <h4 className="font-display text-base font-bold text-slate-900 mt-3">
                           {card.title}
-                        </p>
-                        <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                          {card.action}
-                        </p>
+                        </h4>
+                        {card.action && <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">{card.action}</p>}
                       </div>
 
-                      <div className="pt-2.5 border-t border-dashed border-slate-200 text-xs text-slate-600 leading-relaxed">
-                        <span className="font-bold text-emerald-800">Why this works: </span>
-                        {card.whyItWorks}
-                      </div>
+                      {card.whyItWorks && (
+                        <div className="pt-2.5 border-t border-dashed border-slate-200 text-xs text-slate-600 leading-relaxed">
+                          <span className="font-bold text-emerald-800">Why this works: </span>
+                          {card.whyItWorks}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>

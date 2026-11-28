@@ -6,31 +6,29 @@ import {
   checkRateLimit,
   getClientIp,
   parseHouseholdContext,
+  readJsonBody,
   sanitizeText,
 } from '../../../lib/security.js';
+
+const REQUEST_BODY_LIMIT_BYTES = 16 * 1024;
 
 function parseChatInput(body) {
   const message = sanitizeText(body.message, 500);
   const context = parseHouseholdContext(body.context);
-
   const history = Array.isArray(body.history)
     ? body.history
         .slice(-6)
-        .filter((item) => item && typeof item === 'object')
+        .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
         .map((item) => ({
           role: item.role === 'assistant' ? 'assistant' : 'user',
           content: sanitizeText(item.content, 600),
         }))
         .filter((item) => item.content.length > 0)
     : [];
-
   return { message, context, history };
 }
 
-/**
- * POST /api/chat
- * Answers follow-up air-quality questions using household & location context.
- */
+/** POST /api/chat: answer follow-up air-quality questions using bounded context. */
 export async function POST(request) {
   const { allowed } = checkRateLimit(`chat:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 });
   if (!allowed) {
@@ -40,21 +38,17 @@ export async function POST(request) {
     );
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const parsedBody = await readJsonBody(request, { maxBytes: REQUEST_BODY_LIMIT_BYTES });
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
   }
-
+  const body = parsedBody.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
   }
 
   const { message, context, history } = parseChatInput(body);
-  if (!message) {
-    return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
-  }
+  if (!message) return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
@@ -82,7 +76,6 @@ export async function POST(request) {
         generationConfig: { temperature: 0.5, maxOutputTokens: 1024 },
       },
     });
-
     return NextResponse.json({ reply: text, source: 'gemini', model, fallbackReason: null });
   } catch (err) {
     console.warn('[POST /api/chat] Falling back to offline reply:', err?.message || err);

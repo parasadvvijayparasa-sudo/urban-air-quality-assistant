@@ -6,16 +6,15 @@ import {
   checkRateLimit,
   getClientIp,
   parseHouseholdContext,
+  readJsonBody,
   TTLCache,
 } from '../../../lib/security.js';
 
 const planCache = new TTLCache(100);
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
+const REQUEST_BODY_LIMIT_BYTES = 16 * 1024;
 
-/**
- * POST /api/generate-plan
- * Returns a personalized 3-part daily air action plan using Gemini or offline fallback.
- */
+/** POST /api/generate-plan: return a personalized plan or a safe offline fallback. */
 export async function POST(request) {
   const { allowed } = checkRateLimit(`plan:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 });
   if (!allowed) {
@@ -25,56 +24,50 @@ export async function POST(request) {
     );
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  const parsedBody = await readJsonBody(request, { maxBytes: REQUEST_BODY_LIMIT_BYTES });
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
   }
-
+  const body = parsedBody.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
   }
 
   const input = parseHouseholdContext(body);
-  const cacheKey = `${input.city.toLowerCase()}|${input.profile.toLowerCase()}|${input.commute.toLowerCase()}|${input.aqi}`;
-  const cached = planCache.get(cacheKey);
-  if (cached) {
-    return NextResponse.json({ ...cached, cached: true });
-  }
-
+  const cacheKey = `${input.city.toLowerCase()}|${input.profile}|${input.commute}|${input.aqi}`;
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
-    const result = {
-      plan: buildMockPlan(input),
-      source: 'fallback',
-      fallbackReason: 'GEMINI_API_KEY is not set in .env.local',
-    };
-    planCache.set(cacheKey, result, PLAN_CACHE_TTL_MS);
-    return NextResponse.json(result);
-  }
+  const { value: result, cached } = await planCache.getOrCreate(
+    cacheKey,
+    async () => {
+      if (!apiKey) {
+        return {
+          plan: buildMockPlan(input),
+          source: 'fallback',
+          fallbackReason: 'GEMINI_API_KEY is not set in .env.local',
+        };
+      }
 
-  try {
-    const { text, model } = await callGeminiWithFallback({
-      apiKey,
-      body: {
-        contents: [{ parts: [{ text: buildPlanPrompt(input) }] }],
-        generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
-      },
-    });
+      try {
+        const { text, model } = await callGeminiWithFallback({
+          apiKey,
+          body: {
+            contents: [{ parts: [{ text: buildPlanPrompt(input) }] }],
+            generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
+          },
+        });
+        const plan = validatePlanStructure(JSON.parse(text));
+        return { plan, source: 'gemini', model, fallbackReason: null };
+      } catch (err) {
+        console.warn('[POST /api/generate-plan] Falling back to offline plan:', err?.message || err);
+        return {
+          plan: buildMockPlan(input),
+          source: 'fallback',
+          fallbackReason: 'Live AI service unavailable; using smart backup plan.',
+        };
+      }
+    },
+    PLAN_CACHE_TTL_MS
+  );
 
-    const parsed = validatePlanStructure(JSON.parse(text));
-    const result = { plan: parsed, source: 'gemini', model, fallbackReason: null };
-    planCache.set(cacheKey, result, PLAN_CACHE_TTL_MS);
-    return NextResponse.json(result);
-  } catch (err) {
-    console.warn('[POST /api/generate-plan] Falling back to offline plan:', err?.message || err);
-    const fallbackResult = {
-      plan: buildMockPlan(input),
-      source: 'fallback',
-      fallbackReason: 'Live AI service unavailable; using smart backup plan.',
-    };
-    planCache.set(cacheKey, fallbackResult, 60_000);
-    return NextResponse.json(fallbackResult);
-  }
+  return NextResponse.json(cached ? { ...result, cached: true } : result);
 }
