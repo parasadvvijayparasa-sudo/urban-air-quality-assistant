@@ -134,9 +134,10 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       {/* Messages Window */}
       <div
         role="log"
+        tabIndex={0}
         aria-live="polite"
-        aria-label="Air Helper conversation"
-        className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 max-h-80 overflow-y-auto flex flex-col gap-3 mb-4"
+        aria-label="Chat message history"
+        className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 max-h-80 overflow-y-auto flex flex-col gap-3 mb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';

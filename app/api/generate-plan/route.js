@@ -1,21 +1,16 @@
 import { NextResponse } from 'next/server.js';
 import { buildMockPlan } from '../../../lib/fallback.js';
-import { callGeminiWithFallback } from '../../../lib/gemini.js';
+import { callGeminiWithFallback, validatePlanStructure } from '../../../lib/gemini.js';
 import { buildPlanPrompt } from '../../../lib/prompts.js';
-import { checkRateLimit, getClientIp, sanitizeText, TTLCache } from '../../../lib/security.js';
+import {
+  checkRateLimit,
+  getClientIp,
+  parseHouseholdContext,
+  TTLCache,
+} from '../../../lib/security.js';
 
 const planCache = new TTLCache(100);
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
-
-function parsePlanInput(body) {
-  const city = sanitizeText(body.city, 120) || 'Sonipat, Delhi NCR';
-  const profile = sanitizeText(body.profile, 60) || 'Children at Home';
-  const commute = sanitizeText(body.commute, 60) || 'Car';
-  const rawAqi = Number(body.aqi);
-  const aqi = Number.isFinite(rawAqi) ? Math.min(999, Math.max(0, Math.round(rawAqi))) : 312;
-  const aqiLabel = sanitizeText(body.aqiLabel, 40) || 'Very Poor Air';
-  return { city, profile, commute, aqi, aqiLabel };
-}
 
 /**
  * POST /api/generate-plan
@@ -41,7 +36,7 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
   }
 
-  const input = parsePlanInput(body);
+  const input = parseHouseholdContext(body);
   const cacheKey = `${input.city.toLowerCase()}|${input.profile.toLowerCase()}|${input.commute.toLowerCase()}|${input.aqi}`;
   const cached = planCache.get(cacheKey);
   if (cached) {
@@ -68,15 +63,12 @@ export async function POST(request) {
       },
     });
 
-    const parsed = JSON.parse(text);
-    if (!parsed?.summary || !Array.isArray(parsed?.categories) || parsed.categories.length !== 3) {
-      throw new Error('Unexpected Gemini JSON structure.');
-    }
-
+    const parsed = validatePlanStructure(JSON.parse(text));
     const result = { plan: parsed, source: 'gemini', model, fallbackReason: null };
     planCache.set(cacheKey, result, PLAN_CACHE_TTL_MS);
     return NextResponse.json(result);
-  } catch {
+  } catch (err) {
+    console.warn('[POST /api/generate-plan] Falling back to offline plan:', err?.message || err);
     const fallbackResult = {
       plan: buildMockPlan(input),
       source: 'fallback',

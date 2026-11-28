@@ -8,6 +8,7 @@ const NOMINATIM_HEADERS = {
 
 const geocodeCache = new TTLCache(100);
 const GEOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
+const OUTBOUND_TIMEOUT_MS = 6000;
 const GEOCODE_CACHE_HEADERS = {
   'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
 };
@@ -51,7 +52,9 @@ async function handleReverseGeocode({ lat, lon, googleKey }) {
       const gUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${numLat},${numLon}&key=${encodeURIComponent(
         googleKey
       )}`;
-      const gData = await (await fetch(gUrl)).json();
+      const gData = await (
+        await fetch(gUrl, { signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS) })
+      ).json();
       const first = gData?.results?.[0];
       if (first) {
         const payload = {
@@ -69,7 +72,10 @@ async function handleReverseGeocode({ lat, lon, googleKey }) {
     }
 
     const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${numLat}&lon=${numLon}`;
-    const nomRes = await fetch(nomUrl, { headers: NOMINATIM_HEADERS });
+    const nomRes = await fetch(nomUrl, {
+      headers: NOMINATIM_HEADERS,
+      signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
+    });
     if (!nomRes.ok) throw new Error('Nominatim reverse lookup failed');
 
     const nomData = await nomRes.json();
@@ -88,7 +94,8 @@ async function handleReverseGeocode({ lat, lon, googleKey }) {
     };
     geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
     return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
-  } catch {
+  } catch (err) {
+    console.warn('[GET /api/geocode] Reverse lookup failed:', err?.message || err);
     return NextResponse.json({ error: 'Location lookup failed.' }, { status: 502 });
   }
 }
@@ -109,7 +116,9 @@ async function handleForwardGeocode({ q, googleKey }) {
       const gUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
         q
       )}&key=${encodeURIComponent(googleKey)}`;
-      const gData = await (await fetch(gUrl)).json();
+      const gData = await (
+        await fetch(gUrl, { signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS) })
+      ).json();
       if (Array.isArray(gData?.results) && gData.results.length > 0) {
         const results = gData.results.slice(0, 5).map((item) => ({
           label: item.formatted_address,
@@ -126,7 +135,10 @@ async function handleForwardGeocode({ q, googleKey }) {
     const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=${encodeURIComponent(
       q
     )}`;
-    const nomRes = await fetch(nomUrl, { headers: NOMINATIM_HEADERS });
+    const nomRes = await fetch(nomUrl, {
+      headers: NOMINATIM_HEADERS,
+      signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
+    });
     if (!nomRes.ok) throw new Error('Nominatim search failed');
 
     const nomData = await nomRes.json();
@@ -140,7 +152,8 @@ async function handleForwardGeocode({ q, googleKey }) {
     const payload = { results, provider: 'nominatim' };
     geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
     return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
-  } catch {
+  } catch (err) {
+    console.warn('[GET /api/geocode] Forward search failed:', err?.message || err);
     return NextResponse.json(
       { error: 'Location search unavailable right now.', results: [] },
       { status: 502 }

@@ -7,20 +7,18 @@ import ImpactBanner from '@/components/ImpactBanner';
 import ActionPlanSection from '@/components/ActionPlanSection';
 import AirAssistantChat from '@/components/AirAssistantChat';
 import { fetchLiveAqi, fetchLiveAqiByCoords, getAqiMeta } from '@/lib/aqi';
-
-const DEFAULT_COORDS = {
-  lat: 28.9931,
-  lon: 77.0151,
-  label: 'Sonipat, Haryana, India',
-};
-const SILENT_DEFAULT_AQI = 312;
+import { DEFAULT_LOCATION } from '@/lib/constants';
 
 export default function HomePage() {
-  const [city, setCity] = useState('Sonipat, Delhi NCR');
-  const [coords, setCoords] = useState(DEFAULT_COORDS);
-  const [profile, setProfile] = useState('Children at Home');
-  const [commute, setCommute] = useState('Car');
-  const [aqi, setAqi] = useState(SILENT_DEFAULT_AQI);
+  const [city, setCity] = useState(DEFAULT_LOCATION.city);
+  const [coords, setCoords] = useState({
+    lat: DEFAULT_LOCATION.lat,
+    lon: DEFAULT_LOCATION.lon,
+    label: DEFAULT_LOCATION.label,
+  });
+  const [profile, setProfile] = useState(DEFAULT_LOCATION.profile);
+  const [commute, setCommute] = useState(DEFAULT_LOCATION.commute);
+  const [aqi, setAqi] = useState(DEFAULT_LOCATION.aqi);
 
   const [liveAqiLoading, setLiveAqiLoading] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -65,20 +63,20 @@ export default function HomePage() {
   useEffect(() => {
     let cancelled = false;
     async function initLive() {
-      let resolvedAqi = SILENT_DEFAULT_AQI;
+      let resolvedAqi = DEFAULT_LOCATION.aqi;
       try {
         const live = await fetchLiveAqiByCoords({
-          lat: DEFAULT_COORDS.lat,
-          lon: DEFAULT_COORDS.lon,
-          resolvedName: DEFAULT_COORDS.label,
+          lat: DEFAULT_LOCATION.lat,
+          lon: DEFAULT_LOCATION.lon,
+          resolvedName: DEFAULT_LOCATION.label,
         });
         if (!cancelled) {
           resolvedAqi = live.aqi;
           setAqi(live.aqi);
           setLiveAqiInfo(live);
         }
-      } catch {
-        // Silent fallback to SILENT_DEFAULT_AQI
+      } catch (err) {
+        console.warn('[HomePage] Initial live AQI fetch failed; using default:', err?.message || err);
       }
       if (!cancelled) {
         await runPlanGeneration({ aqi: resolvedAqi });
@@ -107,8 +105,8 @@ export default function HomePage() {
       nextAqi = live.aqi;
       setAqi(live.aqi);
       setLiveAqiInfo(live);
-    } catch {
-      // Silent fallback to existing/default AQI
+    } catch (err) {
+      console.warn('[HomePage] Live AQI fetch failed for place:', err?.message || err);
     } finally {
       setLiveAqiLoading(false);
       await runPlanGeneration({ city: nextCity, aqi: nextAqi });
@@ -168,8 +166,8 @@ export default function HomePage() {
           nextAqi = live.aqi;
           setAqi(live.aqi);
           setLiveAqiInfo(live);
-        } catch {
-          // Silent fallback to existing/default AQI
+        } catch (err) {
+          console.warn('[HomePage] GPS live AQI detection failed:', err?.message || err);
         } finally {
           setGpsLoading(false);
           await runPlanGeneration({ city: nextCity, aqi: nextAqi });

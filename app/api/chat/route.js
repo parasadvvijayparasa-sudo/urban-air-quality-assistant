@@ -2,20 +2,16 @@ import { NextResponse } from 'next/server.js';
 import { buildMockChatReply } from '../../../lib/fallback.js';
 import { callGeminiWithFallback } from '../../../lib/gemini.js';
 import { buildChatSystemInstruction } from '../../../lib/prompts.js';
-import { checkRateLimit, getClientIp, sanitizeText } from '../../../lib/security.js';
+import {
+  checkRateLimit,
+  getClientIp,
+  parseHouseholdContext,
+  sanitizeText,
+} from '../../../lib/security.js';
 
 function parseChatInput(body) {
   const message = sanitizeText(body.message, 500);
-  const rawContext = body.context && typeof body.context === 'object' ? body.context : {};
-  const rawAqi = Number(rawContext.aqi);
-
-  const context = {
-    city: sanitizeText(rawContext.city, 120) || 'Sonipat, Delhi NCR',
-    profile: sanitizeText(rawContext.profile, 60) || 'Children at Home',
-    commute: sanitizeText(rawContext.commute, 60) || 'Car',
-    aqi: Number.isFinite(rawAqi) ? Math.min(999, Math.max(0, Math.round(rawAqi))) : 312,
-    aqiLabel: sanitizeText(rawContext.aqiLabel, 40) || 'Very Poor Air',
-  };
+  const context = parseHouseholdContext(body.context);
 
   const history = Array.isArray(body.history)
     ? body.history
@@ -88,7 +84,8 @@ export async function POST(request) {
     });
 
     return NextResponse.json({ reply: text, source: 'gemini', model, fallbackReason: null });
-  } catch {
+  } catch (err) {
+    console.warn('[POST /api/chat] Falling back to offline reply:', err?.message || err);
     return NextResponse.json({
       reply: buildMockChatReply({ message, context }),
       source: 'fallback',

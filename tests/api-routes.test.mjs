@@ -191,3 +191,64 @@ test('GET /api/geocode sets Cache-Control, caches repeated Nominatim queries, an
     globalThis.fetch = originalFetch;
   }
 });
+
+test('POST /api/generate-plan handles live Gemini JSON success and malformed JSON fallback', async () => {
+  const originalFetch = globalThis.fetch;
+  const prevKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'mock-gemini-key';
+
+  try {
+    const validGeminiPlan = {
+      summary: { pm25ReductionPercent: 44, co2SavedKg: 3.1, headline: 'Clean air steps for Rohtak.' },
+      categories: [
+        { id: 'routine', title: 'Routine', subtitle: 'Sub', cards: [{ title: 'Go Out Late', action: 'Walk at 2 PM.', impactBadge: '~30% less bad air', whyItWorks: 'Sun lifts smog.' }] },
+        { id: 'indoor', title: 'Indoor', subtitle: 'Sub', cards: [{ title: 'Wet Mop Floors', action: 'Use water mop.', impactBadge: '~20% less dust', whyItWorks: 'Traps settled dust.' }] },
+        { id: 'sustainable', title: 'Green', subtitle: 'Sub', cards: [{ title: 'Skip Incense', action: 'Use LED diya.', impactBadge: '~25% less smoke', whyItWorks: 'Avoids indoor smoke.' }] },
+      ],
+    };
+
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(validGeminiPlan) }] } }],
+      }),
+    });
+
+    const okRes = await generatePlanPost(
+      makeJsonRequest(
+        'http://localhost:3000/api/generate-plan',
+        { city: 'Rohtak', profile: 'Children at Home', commute: 'Car', aqi: 260 },
+        '10.0.0.50'
+      )
+    );
+    assert.equal(okRes.status, 200);
+    const okData = await okRes.json();
+    assert.equal(okData.source, 'gemini');
+    assert.equal(okData.plan.summary.pm25ReductionPercent, 44);
+
+    // Malformed JSON should safely fall back without 500
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '{not-valid-json' }] } }],
+      }),
+    });
+
+    const badJsonRes = await generatePlanPost(
+      makeJsonRequest(
+        'http://localhost:3000/api/generate-plan',
+        { city: 'Panipat', profile: 'Children at Home', commute: 'Car', aqi: 280 },
+        '10.0.0.51'
+      )
+    );
+    assert.equal(badJsonRes.status, 200);
+    const badJsonData = await badJsonRes.json();
+    assert.equal(badJsonData.source, 'fallback');
+    assert.equal(badJsonData.plan.categories.length, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.GEMINI_API_KEY = prevKey ?? '';
+  }
+});

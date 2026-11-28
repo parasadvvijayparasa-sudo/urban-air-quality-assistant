@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GEMINI_MODELS, callGeminiWithFallback } from '../lib/gemini.js';
+import {
+  GEMINI_MODELS,
+  callGeminiWithFallback,
+  validatePlanStructure,
+} from '../lib/gemini.js';
 
 test('GEMINI_MODELS uses current free-tier models in exact priority order (no 2.0/2.5)', () => {
   assert.deepEqual(GEMINI_MODELS, [
@@ -11,13 +15,18 @@ test('GEMINI_MODELS uses current free-tier models in exact priority order (no 2.
   ]);
 });
 
-test('callGeminiWithFallback retries next model on 503 and returns first succeeding model', async () => {
+test('callGeminiWithFallback sends x-goog-api-key header (not query string) and retries on 503', async () => {
   const originalFetch = globalThis.fetch;
   const calledModels = [];
 
   try {
-    globalThis.fetch = async (url) => {
-      const match = String(url).match(/models\/([^:]+):generateContent/);
+    globalThis.fetch = async (url, options) => {
+      const urlStr = String(url);
+      assert.equal(urlStr.includes('key='), false, 'API key must not be in URL query string');
+      assert.equal(options.headers['x-goog-api-key'], 'test-key');
+      assert.ok(options.signal, 'Fetch must include an AbortSignal timeout');
+
+      const match = urlStr.match(/models\/([^:]+):generateContent/);
       const model = match ? match[1] : 'unknown';
       calledModels.push(model);
 
@@ -68,4 +77,20 @@ test('callGeminiWithFallback throws when all 4 models fail', async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('validatePlanStructure accepts valid plans and rejects missing card fields', () => {
+  const validPlan = {
+    summary: { pm25ReductionPercent: 40, co2SavedKg: 2.5, headline: 'Great job today!' },
+    categories: [
+      { id: 'routine', cards: [{ title: 'T1', action: 'A1', impactBadge: 'I1', whyItWorks: 'W1' }] },
+      { id: 'indoor', cards: [{ title: 'T2', action: 'A2', impactBadge: 'I2', whyItWorks: 'W2' }] },
+      { id: 'sustainable', cards: [{ title: 'T3', action: 'A3', impactBadge: 'I3', whyItWorks: 'W3' }] },
+    ],
+  };
+  assert.equal(validatePlanStructure(validPlan), validPlan);
+
+  const missingWhy = structuredClone(validPlan);
+  delete missingWhy.categories[1].cards[0].whyItWorks;
+  assert.throws(() => validatePlanStructure(missingWhy), /missing required fields/i);
 });

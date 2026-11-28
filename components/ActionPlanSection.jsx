@@ -40,12 +40,15 @@ export default function ActionPlanSection({ plan }) {
     <section className="mb-6" aria-labelledby="plan-heading">
       <div className="mb-4">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1">
-          <Sparkles className="w-3.5 h-3.5" />
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Step 2 · Your Daily Air Plan</span>
         </div>
         <h2 id="plan-heading" className="font-display text-xl font-bold text-indigo-950">
           Easy steps for your day, home, and town
         </h2>
+        <p role="status" aria-live="polite" className="sr-only">
+          {plan.summary?.headline || 'Your daily air plan is ready.'}
+        </p>
       </div>
 
       <div className="flex flex-col gap-5">
