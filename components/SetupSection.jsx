@@ -175,6 +175,8 @@ export default function SetupSection({
               <input
                 id="city-input"
                 type="text"
+                role="combobox"
+                aria-controls="location-suggestions-list"
                 value={city}
                 onFocus={() => setShowDropdown(true)}
                 onKeyDown={(e) => {
@@ -211,7 +213,7 @@ export default function SetupSection({
                       Searching villages &amp; cities…
                     </div>
                   ) : (
-                    <ul role="listbox" aria-label="Location suggestions">
+                    <ul id="location-suggestions-list" role="listbox" aria-label="Location suggestions">
                       {suggestions.map((place, idx) => (
                         <li key={`${place.lat}-${place.lon}-${idx}`}>
                           <button
