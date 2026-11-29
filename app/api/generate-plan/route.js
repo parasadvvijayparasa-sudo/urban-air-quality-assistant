@@ -10,6 +10,7 @@ import {
   TTLCache,
   validateJsonRequest,
 } from '../../../lib/security.js';
+import { logWarn } from '../../../lib/logger.js';
 
 const planCache = new TTLCache(100);
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -61,7 +62,7 @@ export async function POST(request) {
         const plan = validatePlanStructure(JSON.parse(text));
         return { plan, source: 'gemini', model, fallbackReason: null };
       } catch (err) {
-        console.warn('[POST /api/generate-plan] Falling back to offline plan:', err?.message || err);
+        logWarn('POST /api/generate-plan', 'Falling back to offline plan', err?.message || err);
         return {
           plan: buildMockPlan(input),
           source: 'fallback',

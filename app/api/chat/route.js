@@ -10,6 +10,7 @@ import {
   sanitizeText,
   validateJsonRequest,
 } from '../../../lib/security.js';
+import { logWarn } from '../../../lib/logger.js';
 
 function parseChatInput(body) {
   const message = sanitizeText(body.message, 500);
@@ -81,7 +82,7 @@ export async function POST(request) {
     });
     return NextResponse.json({ reply: text, source: 'gemini', model, fallbackReason: null });
   } catch (err) {
-    console.warn('[POST /api/chat] Falling back to offline reply:', err?.message || err);
+    logWarn('POST /api/chat', 'Falling back to offline reply', err?.message || err);
     return NextResponse.json({
       reply: buildMockChatReply({ message, context }),
       source: 'fallback',

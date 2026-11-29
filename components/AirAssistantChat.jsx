@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { MessageCircle, Send, Loader2, Bot, User } from 'lucide-react';
 import { getAqiMeta } from '@/lib/aqi';
+import { logWarn } from '@/lib/logger';
 
 const STARTER_PROMPTS = [
   'Can my kids play outside at 4 PM?',
@@ -60,7 +61,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       const data = await res.json();
       setChatSource(data?.source || 'fallback');
       if (data?.source === 'fallback' && data?.fallbackReason) {
-        console.warn('[AirAssistantChat] Fallback Mode triggered:', data.fallbackReason);
+        logWarn('AirAssistantChat', 'Fallback Mode triggered', data.fallbackReason);
       }
 
       setMessages([
@@ -73,7 +74,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       ]);
     } catch (err) {
       setChatSource('fallback');
-      console.warn('[AirAssistantChat] Fallback Mode triggered:', err?.message || err);
+      logWarn('AirAssistantChat', 'Fallback Mode triggered', err?.message || err);
       setMessages([
         ...nextHistory,
         {

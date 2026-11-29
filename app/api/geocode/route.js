@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server.js';
 import { checkRateLimit, getClientIp, sanitizeText, TTLCache } from '../../../lib/security.js';
 import { forwardGeocode, reverseGeocode } from '../../../lib/geocode.js';
+import { logWarn } from '../../../lib/logger.js';
 
 const geocodeCache = new TTLCache(100);
 const GEOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -33,7 +34,7 @@ async function handleReverseGeocode({ lat, lon, googleKey }) {
     geocodeCache.set(revKey, payload, GEOCODE_CACHE_TTL_MS);
     return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
   } catch (err) {
-    console.warn('[GET /api/geocode] Reverse lookup failed:', err?.message || err);
+    logWarn('GET /api/geocode', 'Reverse lookup failed', err?.message || err);
     return NextResponse.json({ error: 'Location lookup failed.' }, { status: 502 });
   }
 }
@@ -54,7 +55,7 @@ async function handleForwardGeocode({ q, googleKey }) {
     geocodeCache.set(fwdKey, payload, GEOCODE_CACHE_TTL_MS);
     return NextResponse.json(payload, { headers: GEOCODE_CACHE_HEADERS });
   } catch (err) {
-    console.warn('[GET /api/geocode] Forward search failed:', err?.message || err);
+    logWarn('GET /api/geocode', 'Forward search failed', err?.message || err);
     return NextResponse.json(
       { error: 'Location search unavailable right now.', results: [] },
       { status: 502 }
