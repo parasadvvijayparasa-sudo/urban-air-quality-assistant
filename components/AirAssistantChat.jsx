@@ -1,10 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
 import { MessageCircle, Send } from 'lucide-react';
+import { useAirChat } from '@/lib/useAirChat';
 import ChatMessageList from './ChatMessageList';
-import { getAqiMeta } from '@/lib/aqi';
-import { logWarn } from '@/lib/logger';
 
 const STARTER_PROMPTS = [
   'Can my kids play outside at 4 PM?',
@@ -12,83 +10,14 @@ const STARTER_PROMPTS = [
   'Which mask is best for my commute?',
 ];
 
+/** Follow-up Q&A panel backed by /api/chat with live household & AQI context. */
 export default function AirAssistantChat({ city, profile, commute, aqi }) {
-  const [messages, setMessages] = useState([
-    {
-      id: 'assistant-initial',
-      role: 'assistant',
-      content: `Hi! I'm your Air Assistant. Ask me anything about navigating AQI ${aqi} in ${city} for your ${profile} household.`,
-    },
-  ]);
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [chatSource, setChatSource] = useState(null);
-  const messageIdRef = useRef(0);
-  const loadingRef = useRef(false);
-  const makeMessageId = (role) => {
-    messageIdRef.current += 1;
-    return `${role}-${messageIdRef.current}`;
-  };
-
-  const sendMessage = async (text) => {
-    const trimmed = (text || '').trim();
-    if (!trimmed || loadingRef.current) return;
-    loadingRef.current = true;
-
-    const nextHistory = [...messages, { id: makeMessageId('user'), role: 'user', content: trimmed }];
-    setMessages(nextHistory);
-    setInput('');
-    setLoading(true);
-
-    const aqiMeta = getAqiMeta(aqi);
-
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmed,
-          history: messages,
-          context: {
-            city,
-            profile,
-            commute,
-            aqi,
-            aqiLabel: aqiMeta.label,
-          },
-        }),
-      });
-
-      const data = await res.json();
-      setChatSource(data?.source || 'fallback');
-      if (data?.source === 'fallback' && data?.fallbackReason) {
-        logWarn('AirAssistantChat', 'Fallback Mode triggered', data.fallbackReason);
-      }
-
-      setMessages([
-        ...nextHistory,
-        {
-          id: makeMessageId('assistant'),
-          role: 'assistant',
-          content: data?.reply || 'Sorry, I could not generate an answer right now.',
-        },
-      ]);
-    } catch (err) {
-      setChatSource('fallback');
-      logWarn('AirAssistantChat', 'Fallback Mode triggered', err?.message || err);
-      setMessages([
-        ...nextHistory,
-        {
-          id: makeMessageId('assistant'),
-          role: 'assistant',
-          content: 'Network error reaching the Air Assistant. Please try again.',
-        },
-      ]);
-    } finally {
-      loadingRef.current = false;
-      setLoading(false);
-    }
-  };
+  const { messages, input, setInput, loading, chatSource, sendMessage } = useAirChat({
+    city,
+    profile,
+    commute,
+    aqi,
+  });
 
   return (
     <section
@@ -98,7 +27,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-700 mb-1">
-            <MessageCircle className="w-3.5 h-3.5" />
+            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Step 4 · Ask the Air Helper</span>
           </div>
           <h2 id="chat-heading" className="font-display text-xl font-bold text-violet-950">

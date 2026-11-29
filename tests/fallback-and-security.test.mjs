@@ -5,6 +5,7 @@ import {
   checkRateLimit,
   getClientIp,
   parseHouseholdContext,
+  parseProtectedJsonPost,
   readJsonBody,
   sanitizeText,
   TTLCache,
@@ -101,4 +102,33 @@ test('TTLCache expires, evicts least recently used entry, and coalesces concurre
   assert.equal(factoryCalls, 1);
   assert.equal(first.value, 'value');
   assert.equal(second.value, 'value');
+});
+
+test('parseProtectedJsonPost enforces JSON content-type, object payload, and valid parse', async () => {
+  const nonJsonReq = new Request('http://localhost/api/test', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain', 'x-real-ip': '10.0.0.101' },
+    body: 'hello',
+  });
+  const nonJsonRes = await parseProtectedJsonPost(nonJsonReq, { ratePrefix: 'test-post' });
+  assert.equal(nonJsonRes.ok, false);
+  assert.equal(nonJsonRes.status, 415);
+
+  const arrayReq = new Request('http://localhost/api/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-real-ip': '10.0.0.102' },
+    body: JSON.stringify(['not', 'an', 'object']),
+  });
+  const arrayRes = await parseProtectedJsonPost(arrayReq, { ratePrefix: 'test-post' });
+  assert.equal(arrayRes.ok, false);
+  assert.equal(arrayRes.status, 400);
+
+  const validReq = new Request('http://localhost/api/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-real-ip': '10.0.0.103' },
+    body: JSON.stringify({ city: 'Hyderabad', aqi: 120 }),
+  });
+  const validRes = await parseProtectedJsonPost(validReq, { ratePrefix: 'test-post' });
+  assert.equal(validRes.ok, true);
+  assert.deepEqual(validRes.body, { city: 'Hyderabad', aqi: 120 });
 });

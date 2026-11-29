@@ -1,16 +1,13 @@
 import { NextResponse } from 'next/server.js';
 import { buildMockChatReply } from '../../../lib/fallback.js';
 import { callGeminiWithFallback } from '../../../lib/gemini.js';
+import { logWarn } from '../../../lib/logger.js';
 import { buildChatSystemInstruction } from '../../../lib/prompts.js';
 import {
-  checkRateLimit,
-  getClientIp,
   parseHouseholdContext,
-  readJsonBody,
+  parseProtectedJsonPost,
   sanitizeText,
-  validateJsonRequest,
 } from '../../../lib/security.js';
-import { logWarn } from '../../../lib/logger.js';
 
 function parseChatInput(body) {
   const message = sanitizeText(body.message, 500);
@@ -30,28 +27,15 @@ function parseChatInput(body) {
 
 /** POST /api/chat: answer follow-up air-quality questions using bounded context. */
 export async function POST(request) {
-  const validation = validateJsonRequest(request);
-  if (!validation.ok) {
-    return NextResponse.json({ error: validation.error }, { status: validation.status });
-  }
-  const { allowed } = checkRateLimit(`chat:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 });
-  if (!allowed) {
-    return NextResponse.json(
-      { error: 'Too many chat requests. Please wait a moment and try again.' },
-      { status: 429 }
-    );
+  const guard = await parseProtectedJsonPost(request, {
+    ratePrefix: 'chat',
+    rateLimitMessage: 'Too many chat requests. Please wait a moment and try again.',
+  });
+  if (!guard.ok) {
+    return NextResponse.json({ error: guard.error }, { status: guard.status });
   }
 
-  const parsedBody = await readJsonBody(request);
-  if (!parsedBody.ok) {
-    return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
-  }
-  const body = parsedBody.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
-  }
-
-  const { message, context, history } = parseChatInput(body);
+  const { message, context, history } = parseChatInput(guard.body);
   if (!message) return NextResponse.json({ error: 'Message is required.' }, { status: 400 });
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -82,7 +66,7 @@ export async function POST(request) {
     });
     return NextResponse.json({ reply: text, source: 'gemini', model, fallbackReason: null });
   } catch (err) {
-    logWarn('POST /api/chat', 'Falling back to offline reply', err?.message || err);
+    logWarn('POST /api/chat', 'Falling back to offline reply', err);
     return NextResponse.json({
       reply: buildMockChatReply({ message, context }),
       source: 'fallback',
