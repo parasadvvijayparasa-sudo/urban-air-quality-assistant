@@ -22,6 +22,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
   const [loading, setLoading] = useState(false);
   const [chatSource, setChatSource] = useState(null);
   const messageIdRef = useRef(0);
+  const loadingRef = useRef(false);
   const makeMessageId = (role) => {
     messageIdRef.current += 1;
     return `${role}-${messageIdRef.current}`;
@@ -29,7 +30,8 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
 
   const sendMessage = async (text) => {
     const trimmed = (text || '').trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loadingRef.current) return;
+    loadingRef.current = true;
 
     const nextHistory = [...messages, { id: makeMessageId('user'), role: 'user', content: trimmed }];
     setMessages(nextHistory);
@@ -81,6 +83,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
         },
       ]);
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   };

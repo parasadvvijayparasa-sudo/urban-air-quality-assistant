@@ -48,6 +48,7 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   const root = process.cwd();
   const layout = await fs.readFile(path.join(root, 'app/layout.jsx'), 'utf8');
   const page = await fs.readFile(path.join(root, 'app/page.jsx'), 'utf8');
+  const app = await fs.readFile(path.join(root, 'components/AirQualityAssistantApp.jsx'), 'utf8');
   const setup = await fs.readFile(path.join(root, 'components/SetupSection.jsx'), 'utf8');
   const locationAutocomplete = await fs.readFile(path.join(root, 'components/LocationAutocomplete.jsx'), 'utf8');
   const plan = await fs.readFile(path.join(root, 'components/ActionPlanSection.jsx'), 'utf8');
@@ -60,7 +61,10 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(globals, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(layout, /<html lang="en">/);
   assert.match(layout, /Skip to main content/);
-  assert.match(page, /<main id="main-content"/);
+  assert.match(page, /<AirQualityAssistantApp/);
+  assert.doesNotMatch(page, /['"]use client['"]/);
+  assert.match(app, /<main id="main-content"/);
+  assert.match(app, /onGeneratePlan=\{runPlanGeneration\}/);
   assert.match(impact, /aria-labelledby="impact-heading"/);
   assert.match(plan, /aria-live="polite"/);
   assert.match(planCard, /<h4/);
@@ -81,4 +85,5 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(chat, /tabIndex=\{0\}/);
   assert.match(chat, /aria-label="Chat message history"/);
   assert.match(chat, /aria-live="polite"/);
+  assert.match(chat, /loadingRef\.current/);
 });
