@@ -54,6 +54,7 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   const plan = await fs.readFile(path.join(root, 'components/ActionPlanSection.jsx'), 'utf8');
   const planCard = await fs.readFile(path.join(root, 'components/PlanCard.jsx'), 'utf8');
   const chat = await fs.readFile(path.join(root, 'components/AirAssistantChat.jsx'), 'utf8');
+  const chatList = await fs.readFile(path.join(root, 'components/ChatMessageList.jsx'), 'utf8');
   const impact = await fs.readFile(path.join(root, 'components/ImpactBanner.jsx'), 'utf8');
   const globals = await fs.readFile(path.join(root, 'app/globals.css'), 'utf8');
   assert.match(globals, /:focus-visible\s*\{/);
@@ -81,9 +82,9 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(locationAutocomplete, /ArrowDown/);
   assert.match(locationAutocomplete, /ArrowUp/);
   assert.match(setup, /focus-visible:ring-2/);
-  assert.match(chat, /role="log"/);
-  assert.match(chat, /tabIndex=\{0\}/);
-  assert.match(chat, /aria-label="Chat message history"/);
-  assert.match(chat, /aria-live="polite"/);
+  assert.match(chatList, /role="log"/);
+  assert.match(chatList, /tabIndex=\{0\}/);
+  assert.match(chatList, /aria-label="Chat message history"/);
+  assert.match(chatList, /aria-live="polite"/);
   assert.match(chat, /loadingRef\.current/);
 });
