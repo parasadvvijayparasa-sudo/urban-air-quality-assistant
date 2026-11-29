@@ -9,6 +9,8 @@ export default function ImpactBanner({ summary, source }) {
     <section
       className="rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-white p-5 sm:p-6 mb-6 shadow-md flex flex-wrap items-center justify-between gap-5"
       aria-labelledby="impact-heading"
+      role="status"
+      aria-live="polite"
     >
       <div className="max-w-xl">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">

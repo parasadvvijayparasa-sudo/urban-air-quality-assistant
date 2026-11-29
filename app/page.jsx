@@ -1,185 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Wind, Sparkles } from 'lucide-react';
 import SetupSection from '@/components/SetupSection';
 import ImpactBanner from '@/components/ImpactBanner';
 import ActionPlanSection from '@/components/ActionPlanSection';
 import AirAssistantChat from '@/components/AirAssistantChat';
-import { fetchLiveAqi, fetchLiveAqiByCoords, getAqiMeta } from '@/lib/aqi';
-import { DEFAULT_LOCATION } from '@/lib/constants';
+import { useAirQualityAssistant } from '@/lib/useAirQualityAssistant';
 
 export default function HomePage() {
-  const [city, setCity] = useState(DEFAULT_LOCATION.city);
-  const [coords, setCoords] = useState({
-    lat: DEFAULT_LOCATION.lat,
-    lon: DEFAULT_LOCATION.lon,
-    label: DEFAULT_LOCATION.label,
-  });
-  const [profile, setProfile] = useState(DEFAULT_LOCATION.profile);
-  const [commute, setCommute] = useState(DEFAULT_LOCATION.commute);
-  const [aqi, setAqi] = useState(DEFAULT_LOCATION.aqi);
-
-  const [liveAqiLoading, setLiveAqiLoading] = useState(false);
-  const [gpsLoading, setGpsLoading] = useState(false);
-  const [liveAqiInfo, setLiveAqiInfo] = useState(null);
-  const [liveAqiError, setLiveAqiError] = useState('');
-
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [planResult, setPlanResult] = useState(null);
-
-  const runPlanGeneration = async (overrides = {}) => {
-    const nextCity = overrides.city ?? city;
-    const nextProfile = overrides.profile ?? profile;
-    const nextCommute = overrides.commute ?? commute;
-    const nextAqi = overrides.aqi ?? aqi;
-    const nextMeta = getAqiMeta(nextAqi);
-
-    setIsGenerating(true);
-    try {
-      const res = await fetch('/api/generate-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city: nextCity,
-          profile: nextProfile,
-          commute: nextCommute,
-          aqi: nextAqi,
-          aqiLabel: nextMeta.label,
-        }),
-      });
-      const data = await res.json();
-      if (data?.source === 'fallback' && data?.fallbackReason) {
-        console.warn('[GeneratePlan] Fallback Mode triggered:', data.fallbackReason);
-      }
-      setPlanResult(data);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  // On initial load, automatically fetch Live AQI for default location,
-  // silently falling back to default AQI behind the scenes if live API fails.
-  useEffect(() => {
-    let cancelled = false;
-    async function initLive() {
-      let resolvedAqi = DEFAULT_LOCATION.aqi;
-      try {
-        const live = await fetchLiveAqiByCoords({
-          lat: DEFAULT_LOCATION.lat,
-          lon: DEFAULT_LOCATION.lon,
-          resolvedName: DEFAULT_LOCATION.label,
-        });
-        if (!cancelled) {
-          resolvedAqi = live.aqi;
-          setAqi(live.aqi);
-          setLiveAqiInfo(live);
-        }
-      } catch (err) {
-        console.warn('[HomePage] Initial live AQI fetch failed; using default:', err?.message || err);
-      }
-      if (!cancelled) {
-        await runPlanGeneration({ aqi: resolvedAqi });
-      }
-    }
-    initLive();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleSelectPlace = async (place) => {
-    const nextCity = place.shortName || place.label;
-    setCity(nextCity);
-    setCoords({ lat: place.lat, lon: place.lon, label: place.shortName || place.label });
-    setLiveAqiError('');
-    setLiveAqiLoading(true);
-    let nextAqi = aqi;
-    try {
-      const live = await fetchLiveAqiByCoords({
-        lat: place.lat,
-        lon: place.lon,
-        resolvedName: nextCity,
-      });
-      nextAqi = live.aqi;
-      setAqi(live.aqi);
-      setLiveAqiInfo(live);
-    } catch (err) {
-      console.warn('[HomePage] Live AQI fetch failed for place:', err?.message || err);
-    } finally {
-      setLiveAqiLoading(false);
-      await runPlanGeneration({ city: nextCity, aqi: nextAqi });
-    }
-  };
-
-  const handleFetchLiveAqi = async () => {
-    setLiveAqiLoading(true);
-    setLiveAqiError('');
-    let nextAqi = aqi;
-    try {
-      const live = await fetchLiveAqi(city);
-      nextAqi = live.aqi;
-      setAqi(live.aqi);
-      setLiveAqiInfo(live);
-      if (Number.isFinite(live.lat) && Number.isFinite(live.lon)) {
-        setCoords({ lat: live.lat, lon: live.lon, label: live.resolvedName });
-      }
-    } catch (err) {
-      setLiveAqiError(err.message || 'Failed to fetch live AQI; using current AQI.');
-    } finally {
-      setLiveAqiLoading(false);
-      await runPlanGeneration({ aqi: nextAqi });
-    }
-  };
-
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
-      setLiveAqiError('Geolocation is not supported by your browser.');
-      return;
-    }
-
-    setGpsLoading(true);
-    setLiveAqiError('');
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        let nextCity = city;
-        let nextAqi = aqi;
-        try {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          const geoRes = await fetch(`/api/geocode?lat=${lat}&lon=${lon}`);
-          const geoData = await geoRes.json();
-          const place = geoData?.result || {
-            shortName: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
-            label: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
-            lat,
-            lon,
-          };
-
-          nextCity = place.shortName || place.label;
-          setCity(nextCity);
-          setCoords({ lat, lon, label: nextCity });
-
-          const live = await fetchLiveAqiByCoords({ lat, lon, resolvedName: nextCity });
-          nextAqi = live.aqi;
-          setAqi(live.aqi);
-          setLiveAqiInfo(live);
-        } catch (err) {
-          console.warn('[HomePage] GPS live AQI detection failed:', err?.message || err);
-        } finally {
-          setGpsLoading(false);
-          await runPlanGeneration({ city: nextCity, aqi: nextAqi });
-        }
-      },
-      (geoErr) => {
-        setGpsLoading(false);
-        setLiveAqiError(geoErr?.message || 'Location permission denied.');
-      },
-      { enableHighAccuracy: false, timeout: 10000 }
-    );
-  };
+  const {
+    city, setCity, coords, profile, setProfile, commute, setCommute, aqi,
+    liveAqiLoading, gpsLoading, liveAqiInfo, liveAqiError, isGenerating,
+    planResult, handleSelectPlace, handleFetchLiveAqi, handleUseMyLocation,
+    runPlanGeneration,
+  } = useAirQualityAssistant();
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -228,7 +62,7 @@ export default function HomePage() {
       </header>
 
       {/* Step 1: Household & Location Setup */}
-      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+      <main id="main-content" tabIndex={-1} aria-busy={isGenerating} className="focus:outline-none">
         <SetupSection
           city={city}
           onCityChange={setCity}
@@ -250,7 +84,7 @@ export default function HomePage() {
         />
 
         {/* Step 2: GenAI Personalized Action Plan */}
-        {planResult && <ActionPlanSection plan={planResult.plan} />}
+        {planResult && <ActionPlanSection plan={planResult.plan} isGenerating={isGenerating} />}
 
         {/* Step 3: Direct Impact Explainer (Summary Banner) */}
         {planResult && <ImpactBanner summary={planResult.plan?.summary} source={planResult.source} />}

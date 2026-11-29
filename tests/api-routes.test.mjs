@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { POST as generatePlanPost } from '../app/api/generate-plan/route.js';
 import { POST as chatPost } from '../app/api/chat/route.js';
 import { GET as geocodeGet } from '../app/api/geocode/route.js';
+import { GET as healthGet } from '../app/api/health/route.js';
 process.env.TRUST_PROXY = 'true';
 function makeJsonRequest(url, body, ip = '10.0.0.1') {
   return new Request(url, {
@@ -14,6 +15,42 @@ function makeJsonRequest(url, body, ip = '10.0.0.1') {
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
+
+test('GET /api/health reports configuration and a valid ISO timestamp', async () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  try {
+    process.env.GEMINI_API_KEY = 'configured-test-key';
+    const configured = await healthGet();
+    const configuredData = await configured.json();
+    assert.equal(configuredData.status, 'ok');
+    assert.equal(configuredData.geminiConfigured, true);
+    assert.match(configuredData.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(new Date(configuredData.timestamp).toISOString(), configuredData.timestamp);
+
+    process.env.GEMINI_API_KEY = '';
+    const missing = await healthGet();
+    assert.equal((await missing.json()).geminiConfigured, false);
+  } finally {
+    process.env.GEMINI_API_KEY = previousKey ?? '';
+  }
+});
+
+test('JSON POST routes reject missing Content-Type and bodies over 16 KiB', async () => {
+  const oversizedBody = JSON.stringify({ message: 'x'.repeat(16 * 1024) });
+  const oversized = new Request('http://localhost:3000/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-real-ip': '10.0.0.70' },
+    body: oversizedBody,
+  });
+  assert.equal((await chatPost(oversized)).status, 413);
+
+  const missingType = new Request('http://localhost:3000/api/generate-plan', {
+    method: 'POST',
+    headers: { 'x-real-ip': '10.0.0.71' },
+    body: JSON.stringify({ city: 'Sonipat', aqi: 200 }),
+  });
+  assert.equal((await generatePlanPost(missingType)).status, 415);
+});
 
 test('POST /api/generate-plan rejects invalid JSON with 400', async () => {
   const res = await generatePlanPost(
@@ -102,7 +139,7 @@ test('GET /api/geocode validates coordinates and short queries', async () => {
 test('POST /api/chat returns 429 when rate limit is exceeded for a single IP', async () => {
   const prevKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = '';
-  const burstIp = `192.0.2.${Math.floor(Math.random() * 200) + 1}`;
+  const burstIp = '192.0.2.44';
 
   try {
     let lastStatus = 200;
@@ -130,7 +167,7 @@ test('POST /api/generate-plan rejects non-object body and enforces 429 rate limi
 
   const prevKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = '';
-  const burstIp = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
+  const burstIp = '198.51.100.77';
 
   try {
     let lastStatus = 200;

@@ -8,9 +8,8 @@ import {
   parseHouseholdContext,
   readJsonBody,
   sanitizeText,
+  validateJsonRequest,
 } from '../../../lib/security.js';
-
-const REQUEST_BODY_LIMIT_BYTES = 16 * 1024;
 
 function parseChatInput(body) {
   const message = sanitizeText(body.message, 500);
@@ -30,6 +29,10 @@ function parseChatInput(body) {
 
 /** POST /api/chat: answer follow-up air-quality questions using bounded context. */
 export async function POST(request) {
+  const validation = validateJsonRequest(request);
+  if (!validation.ok) {
+    return NextResponse.json({ error: validation.error }, { status: validation.status });
+  }
   const { allowed } = checkRateLimit(`chat:${getClientIp(request)}`, { limit: 30, windowMs: 60_000 });
   if (!allowed) {
     return NextResponse.json(
@@ -38,7 +41,7 @@ export async function POST(request) {
     );
   }
 
-  const parsedBody = await readJsonBody(request, { maxBytes: REQUEST_BODY_LIMIT_BYTES });
+  const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) {
     return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
   }

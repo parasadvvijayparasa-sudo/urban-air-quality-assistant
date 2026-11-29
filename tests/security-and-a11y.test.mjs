@@ -16,6 +16,11 @@ test('next.config.mjs configures CSP and required HTTP security headers', async 
   assert.doesNotMatch(headers['Content-Security-Policy'], /unsafe-eval/);
   assert.match(headers['Content-Security-Policy'], /openstreetmap/);
   assert.match(headers['Content-Security-Policy'], /open-meteo/);
+  assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin');
+  assert.equal(headers['Cross-Origin-Resource-Policy'], 'same-origin');
+  const apiRule = headerRules.find((rule) => rule.source === '/api/:path*');
+  assert.ok(apiRule);
+  assert.equal(Object.fromEntries(apiRule.headers.map((header) => [header.key, header.value]))['Cache-Control'], 'no-store');
 });
 
 test('UI includes semantic headings, landmarks, labels, keyboard focus, and live status', async () => {
@@ -23,20 +28,30 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   const layout = await fs.readFile(path.join(root, 'app/layout.jsx'), 'utf8');
   const page = await fs.readFile(path.join(root, 'app/page.jsx'), 'utf8');
   const setup = await fs.readFile(path.join(root, 'components/SetupSection.jsx'), 'utf8');
+  const locationAutocomplete = await fs.readFile(path.join(root, 'components/LocationAutocomplete.jsx'), 'utf8');
   const plan = await fs.readFile(path.join(root, 'components/ActionPlanSection.jsx'), 'utf8');
+  const planCard = await fs.readFile(path.join(root, 'components/PlanCard.jsx'), 'utf8');
   const chat = await fs.readFile(path.join(root, 'components/AirAssistantChat.jsx'), 'utf8');
   const impact = await fs.readFile(path.join(root, 'components/ImpactBanner.jsx'), 'utf8');
+  const globals = await fs.readFile(path.join(root, 'app/globals.css'), 'utf8');
+  assert.match(globals, /:focus-visible\s*\{/);
+  assert.match(globals, /outline:\s*2px solid #047857/);
+  assert.match(globals, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(layout, /<html lang="en">/);
   assert.match(layout, /Skip to main content/);
   assert.match(page, /<main id="main-content"/);
   assert.match(impact, /aria-labelledby="impact-heading"/);
   assert.match(plan, /aria-live="polite"/);
-  assert.match(plan, /<h4/);
+  assert.match(planCard, /<h4/);
   assert.match(plan, /aria-labelledby=\{categoryHeadingId\}/);
-  assert.match(setup, /role="combobox"/);
-  assert.match(setup, /aria-controls="location-suggestions-list"/);
+  assert.match(locationAutocomplete, /role="combobox"/);
+  assert.match(locationAutocomplete, /aria-controls="location-suggestions-list"/);
   assert.match(setup, /aria-pressed=\{isSelected\}/);
-  assert.match(setup, /aria-describedby=/);
+  assert.match(locationAutocomplete, /aria-describedby=/);
+  assert.match(locationAutocomplete, /aria-activedescendant/);
+  assert.match(locationAutocomplete, /aria-selected/);
+  assert.match(locationAutocomplete, /ArrowDown/);
+  assert.match(locationAutocomplete, /ArrowUp/);
   assert.match(setup, /focus-visible:ring-2/);
   assert.match(chat, /role="log"/);
   assert.match(chat, /tabIndex=\{0\}/);

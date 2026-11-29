@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MessageCircle, Send, Loader2, Bot, User } from 'lucide-react';
 import { getAqiMeta } from '@/lib/aqi';
 
@@ -13,6 +13,7 @@ const STARTER_PROMPTS = [
 export default function AirAssistantChat({ city, profile, commute, aqi }) {
   const [messages, setMessages] = useState([
     {
+      id: 'assistant-initial',
       role: 'assistant',
       content: `Hi! I'm your Air Assistant. Ask me anything about navigating AQI ${aqi} in ${city} for your ${profile} household.`,
     },
@@ -20,12 +21,17 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [chatSource, setChatSource] = useState(null);
+  const messageIdRef = useRef(0);
+  const makeMessageId = (role) => {
+    messageIdRef.current += 1;
+    return `${role}-${messageIdRef.current}`;
+  };
 
   const sendMessage = async (text) => {
     const trimmed = (text || '').trim();
     if (!trimmed || loading) return;
 
-    const nextHistory = [...messages, { role: 'user', content: trimmed }];
+    const nextHistory = [...messages, { id: makeMessageId('user'), role: 'user', content: trimmed }];
     setMessages(nextHistory);
     setInput('');
     setLoading(true);
@@ -58,6 +64,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       setMessages([
         ...nextHistory,
         {
+          id: makeMessageId('assistant'),
           role: 'assistant',
           content: data?.reply || 'Sorry, I could not generate an answer right now.',
         },
@@ -68,6 +75,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
       setMessages([
         ...nextHistory,
         {
+          id: makeMessageId('assistant'),
           role: 'assistant',
           content: 'Network error reaching the Air Assistant. Please try again.',
         },
@@ -139,11 +147,11 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
         aria-label="Chat message history"
         className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 max-h-80 overflow-y-auto flex flex-col gap-3 mb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
-        {messages.map((msg, idx) => {
+        {messages.map((msg) => {
           const isUser = msg.role === 'user';
           return (
             <div
-              key={idx}
+              key={msg.id}
               className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}
             >
               <div
