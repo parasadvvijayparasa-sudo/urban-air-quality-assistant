@@ -9,7 +9,7 @@ function makeJsonRequest(url, body, ip = '10.0.0.1') {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-forwarded-for': ip,
+      'x-real-ip': ip,
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
