@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, LocateFixed, MapPin, RefreshCw } from 'lucide-react';
-import { COORD_PRECISION_DISPLAY, MAP_BBOX_DELTA, SEARCH_DEBOUCE_MS } from '@/lib/constants';
+import { COORD_PRECISION_DISPLAY, MAP_BBOX_DELTA, SEARCH_DEBOUNCE_MS } from '@/lib/constants';
+import { consumeAutocompleteSkip, getNextAutocompleteIndex } from '@/lib/locationAutocomplete';
 
 export default function LocationAutocomplete({
   city,
@@ -20,7 +21,7 @@ export default function LocationAutocomplete({
   const [showDropdown, setShowDropdown] = useState(false);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const skipNextFetchRef = useRef(false);
+  const skipNextFetchRef = useRef(null);
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -32,11 +33,13 @@ export default function LocationAutocomplete({
   }, []);
 
   useEffect(() => {
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
+    const query = (city || '').trim();
+    const skipDecision = consumeAutocompleteSkip(skipNextFetchRef.current, query);
+    skipNextFetchRef.current = skipDecision.nextSkippedCity;
+    if (skipDecision.shouldSkip) {
+      setSearchingPlaces(false);
       return;
     }
-    const query = (city || '').trim();
     if (query.length < 2) {
       setSuggestions([]);
       setActiveIndex(-1);
@@ -55,7 +58,7 @@ export default function LocationAutocomplete({
       } finally {
         if (!controller.signal.aborted) setSearchingPlaces(false);
       }
-    }, SEARCH_DEBOUCE_MS);
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -63,7 +66,9 @@ export default function LocationAutocomplete({
   }, [city]);
 
   const chooseSuggestion = (place) => {
-    skipNextFetchRef.current = true;
+    const selectedCity = place.shortName || place.label || '';
+    skipNextFetchRef.current =
+      (city || '').trim() === selectedCity.trim() ? null : selectedCity;
     setShowDropdown(false);
     setActiveIndex(-1);
     setSuggestions([]);
@@ -109,11 +114,11 @@ export default function LocationAutocomplete({
               } else if (event.key === 'ArrowDown' && suggestions.length > 0) {
                 event.preventDefault();
                 setShowDropdown(true);
-                setActiveIndex((index) => (index + 1) % suggestions.length);
+                setActiveIndex((index) => getNextAutocompleteIndex(index, suggestions.length, 'ArrowDown'));
               } else if (event.key === 'ArrowUp' && suggestions.length > 0) {
                 event.preventDefault();
                 setShowDropdown(true);
-                setActiveIndex((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
+                setActiveIndex((index) => getNextAutocompleteIndex(index, suggestions.length, 'ArrowUp'));
               } else if (event.key === 'Enter' && showDropdown && suggestions[activeIndex >= 0 ? activeIndex : 0]) {
                 event.preventDefault();
                 chooseSuggestion(suggestions[activeIndex >= 0 ? activeIndex : 0]);
@@ -141,8 +146,15 @@ export default function LocationAutocomplete({
               ) : (
                 <ul id="location-suggestions-list" role="listbox" aria-label="Location suggestions">
                   {suggestions.map((place, index) => (
-                    <li id={`location-suggestion-${index}`} role="option" aria-selected={activeIndex === index} key={`${place.lat}-${place.lon}-${place.shortName}`}>
-                      <button type="button" onClick={() => chooseSuggestion(place)} className={`w-full text-left px-4 py-2.5 hover:bg-emerald-50 border-b last:border-b-0 border-slate-100 transition flex items-start gap-2.5 ${activeIndex === index ? 'bg-emerald-50' : ''}`}>
+                    <li role="none" key={`${place.lat}-${place.lon}-${place.shortName}`}>
+                      <button
+                        id={`location-suggestion-${index}`}
+                        type="button"
+                        role="option"
+                        aria-selected={activeIndex === index}
+                        onClick={() => chooseSuggestion(place)}
+                        className={`w-full text-left px-4 py-2.5 hover:bg-emerald-50 border-b last:border-b-0 border-slate-100 transition flex items-start gap-2.5 ${activeIndex === index ? 'bg-emerald-50' : ''}`}
+                      >
                         <MapPin className="w-4 h-4 text-emerald-800 mt-0.5 shrink-0" aria-hidden="true" />
                         <div className="min-w-0"><div className="text-sm font-semibold text-slate-900 truncate">{place.shortName}</div><div className="text-xs text-slate-600 truncate">{place.label}</div></div>
                       </button>

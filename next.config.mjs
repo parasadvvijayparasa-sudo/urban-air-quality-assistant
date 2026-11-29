@@ -1,5 +1,3 @@
-import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
-
 /** @type {import('next').NextConfig} */
 const isDevelopment = process.env.NODE_ENV === 'development';
 const scriptSources = ["'self'", "'unsafe-inline'"];

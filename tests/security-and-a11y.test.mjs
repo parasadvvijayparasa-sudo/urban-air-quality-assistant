@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import nextConfig from '../next.config.mjs';
+import { consumeAutocompleteSkip, getNextAutocompleteIndex } from '../lib/locationAutocomplete.js';
+
+test('autocomplete selection and keyboard state handle stale and boundary cases', () => {
+  assert.deepEqual(
+    consumeAutocompleteSkip('Sonipat, Haryana, India', 'Sonipat, Haryana, India'),
+    { shouldSkip: true, nextSkippedCity: null }
+  );
+  assert.deepEqual(
+    consumeAutocompleteSkip('Kulana, Haryana, India', 'Kulana, Haryana, India'),
+    { shouldSkip: true, nextSkippedCity: null }
+  );
+  assert.deepEqual(
+    consumeAutocompleteSkip('Old City', 'New City'),
+    { shouldSkip: false, nextSkippedCity: null }
+  );
+  assert.equal(getNextAutocompleteIndex(-1, 3, 'ArrowDown'), 0);
+  assert.equal(getNextAutocompleteIndex(2, 3, 'ArrowDown'), 0);
+  assert.equal(getNextAutocompleteIndex(-1, 3, 'ArrowUp'), 2);
+  assert.equal(getNextAutocompleteIndex(0, 3, 'ArrowUp'), 2);
+  assert.equal(getNextAutocompleteIndex(-1, 0, 'ArrowDown'), -1);
+});
 
 test('next.config.mjs configures CSP and required HTTP security headers', async () => {
   const headerRules = await nextConfig.headers();
@@ -50,6 +71,9 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(locationAutocomplete, /aria-describedby=/);
   assert.match(locationAutocomplete, /aria-activedescendant/);
   assert.match(locationAutocomplete, /aria-selected/);
+  assert.match(locationAutocomplete, /role="none"/);
+  assert.match(locationAutocomplete, /role="option"/);
+  assert.doesNotMatch(locationAutocomplete, /<li[^>]+role="option"[^>]*>\s*<button/);
   assert.match(locationAutocomplete, /ArrowDown/);
   assert.match(locationAutocomplete, /ArrowUp/);
   assert.match(setup, /focus-visible:ring-2/);

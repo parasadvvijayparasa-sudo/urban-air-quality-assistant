@@ -4,6 +4,7 @@ import { POST as generatePlanPost } from '../app/api/generate-plan/route.js';
 import { POST as chatPost } from '../app/api/chat/route.js';
 import { GET as geocodeGet } from '../app/api/geocode/route.js';
 import { GET as healthGet } from '../app/api/health/route.js';
+import { formatShortName, forwardGeocode, reverseGeocode } from '../lib/geocode.js';
 process.env.TRUST_PROXY = 'true';
 function makeJsonRequest(url, body, ip = '10.0.0.1') {
   return new Request(url, {
@@ -15,6 +16,57 @@ function makeJsonRequest(url, body, ip = '10.0.0.1') {
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
+
+test('lib/geocode helpers format names and handle Google and Nominatim lookups', async () => {
+  assert.equal(
+    formatShortName({ village: 'Kulana', state: 'Haryana', country: 'India' }),
+    'Kulana, Haryana, India'
+  );
+  assert.equal(formatShortName({}, 'Fallback Location'), 'Fallback Location');
+
+  const googleReverse = await reverseGeocode({
+    lat: 28.6,
+    lon: 76.7,
+    googleKey: 'test-key',
+    fetchImpl: async () => ({
+      json: async () => ({
+        results: [{ formatted_address: 'Kulana, Jhajjar, Haryana, India' }],
+      }),
+    }),
+  });
+  assert.equal(googleReverse.provider, 'google');
+  assert.equal(googleReverse.result.shortName, 'Kulana, Jhajjar, Haryana, India');
+
+  const nominatimForward = await forwardGeocode({
+    q: 'Kulana',
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => [{
+        display_name: 'Kulana, Jhajjar, Haryana, India',
+        lat: '28.5912',
+        lon: '76.6411',
+        address: { village: 'Kulana', state: 'Haryana', country: 'India' },
+      }],
+    }),
+  });
+  assert.equal(nominatimForward.provider, 'nominatim');
+  assert.equal(nominatimForward.results[0].shortName, 'Kulana, Haryana, India');
+  assert.equal(nominatimForward.results[0].lat, 28.5912);
+
+  const nominatimReverse = await reverseGeocode({
+    lat: 28.5912,
+    lon: 76.6411,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        display_name: 'Kulana, Jhajjar, Haryana, India',
+        address: { village: 'Kulana', state: 'Haryana', country: 'India' },
+      }),
+    }),
+  });
+  assert.equal(nominatimReverse.provider, 'nominatim');
+  assert.equal(nominatimReverse.result.shortName, 'Kulana, Haryana, India');
+});
 
 test('GET /api/health reports configuration and a valid ISO timestamp', async () => {
   const previousKey = process.env.GEMINI_API_KEY;
@@ -212,7 +264,7 @@ test('GET /api/geocode sets Cache-Control, caches repeated Nominatim queries, an
     });
     const res1 = await geocodeGet(req1);
     assert.equal(res1.status, 200);
-    assert.match(res1.headers.get('Cache-Control') || '', /max-age=300/);
+    assert.equal(res1.headers.get('Cache-Control'), 'no-store');
     const data1 = await res1.json();
     assert.equal(data1.results[0].shortName, 'Kulana, Haryana, India');
 

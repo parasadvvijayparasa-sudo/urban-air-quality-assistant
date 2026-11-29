@@ -5,7 +5,7 @@ import { forwardGeocode, reverseGeocode } from '../../../lib/geocode.js';
 const geocodeCache = new TTLCache(100);
 const GEOCODE_CACHE_TTL_MS = 10 * 60 * 1000;
 const GEOCODE_CACHE_HEADERS = {
-  'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+  'Cache-Control': 'no-store',
 };
 
 async function handleReverseGeocode({ lat, lon, googleKey }) {
