@@ -2,7 +2,7 @@
 
 **H2S × Google for Developers PromptWars — Challenge 06**  
 **Live Deployment:** [https://urban-air-quality-assistant-alpha.vercel.app](https://urban-air-quality-assistant-alpha.vercel.app)
-
+**Demo Walkthrough:** [https://youtu.be/P_dV1Uf6N1Y](https://youtu.be/P_dV1Uf6N1Y)
 A calm, family- and community-friendly GenAI web app that turns live air-quality readings into simple, everyday actions to help households and neighborhoods navigate severe winter smog and urban air pollution.
 
 ---
@@ -55,4 +55,6 @@ Every winter, families and communities—especially households with **children, 
    git clone [https://github.com/parasadvvijayparasa-sudo/urban-air-quality-assistant.git](https://github.com/parasadvvijayparasa-sudo/urban-air-quality-assistant.git)
    cd urban-air-quality-assistant
    npm install
-   
+   cp .env.local.example .env.local
+# Add GEMINI_API_KEY=your_google_ai_studio_key inside .env.local
+
