@@ -1,18 +1,7 @@
 'use client';
 
-import { COORD_PRECISION_DISPLAY, MAP_BBOX_DELTA } from '@/lib/constants';
-
-function buildOsmEmbedUrl(coords) {
-  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lon)) return null;
-  const delta = MAP_BBOX_DELTA;
-  const bbox = [
-    (coords.lon - delta).toFixed(5),
-    (coords.lat - delta).toFixed(5),
-    (coords.lon + delta).toFixed(5),
-    (coords.lat + delta).toFixed(5),
-  ].join('%2C');
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat}%2C${coords.lon}`;
-}
+import { COORD_PRECISION_DISPLAY } from '@/lib/constants';
+import { buildOsmEmbedUrl } from '@/lib/locationAutocomplete';
 
 /** Compact OpenStreetMap preview card centered on the selected coordinates. */
 export default function LocationMapPreview({ coords, city }) {
