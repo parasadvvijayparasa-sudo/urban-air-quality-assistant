@@ -28,7 +28,7 @@ export default function SetupSection({
           <h2 id="setup-heading" className="font-display text-xl font-bold text-sky-950">Tell us where you live and how you travel</h2>
         </div>
         <div className={`inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl border-[1.5px] font-bold transition-colors ${aqiMeta.bgClass}`} role="status" aria-live="polite">
-          <span className={`w-3 h-3 rounded-full shrink-0 ${aqiMeta.dotClass}`} />
+          <span className={`w-3 h-3 rounded-full shrink-0 ${aqiMeta.dotClass}`} aria-hidden="true" />
           <div><div className="font-display text-lg leading-tight">AQI {aqi}</div><div className="text-xs font-semibold opacity-90">{aqiMeta.label}</div></div>
         </div>
       </div>
@@ -41,14 +41,14 @@ export default function SetupSection({
         />
 
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Users className="w-4 h-4 text-emerald-800" />Who Lives With You?</span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="Household Profile">
+          <span id="household-profile-label" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Users className="w-4 h-4 text-emerald-800" aria-hidden="true" />Who Lives With You?</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-labelledby="household-profile-label">
             {HOUSEHOLD_PROFILES.map((item) => {
               const isSelected = profile === item.value;
               return (
-                <button key={item.value} type="button" aria-pressed={isSelected} onClick={() => onProfileChange(item.value)} className={`text-left px-3.5 py-2.5 rounded-xl border-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${isSelected ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm' : 'bg-slate-50/70 border-slate-200/80 text-slate-700 hover:border-emerald-700 hover:text-emerald-900'}`}>
+                <button key={item.value} type="button" aria-pressed={isSelected} onClick={() => onProfileChange(item.value)} className={`text-left px-3.5 py-2.5 rounded-xl border-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${isSelected ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm' : 'bg-slate-50/70 border-slate-200/80 text-slate-800 hover:border-emerald-700 hover:text-emerald-900'}`}>
                   <div className="text-sm font-semibold leading-tight">{item.value}</div>
-                  <div className={`text-xs mt-0.5 ${isSelected ? 'text-emerald-100' : 'text-slate-500'}`}>{item.subtitle}</div>
+                  <div className={`text-xs mt-0.5 ${isSelected ? 'text-emerald-100' : 'text-slate-600'}`}>{item.subtitle}</div>
                 </button>
               );
             })}
@@ -56,11 +56,11 @@ export default function SetupSection({
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Car className="w-4 h-4 text-emerald-800" />How Do You Travel?</span>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Daily Commute">
+          <span id="commute-label" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Car className="w-4 h-4 text-emerald-800" aria-hidden="true" />How Do You Travel?</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="commute-label">
             {COMMUTE_OPTIONS.map((item) => {
               const isSelected = commute === item;
-              return <button key={item} type="button" aria-pressed={isSelected} onClick={() => onCommuteChange(item)} className={`px-3.5 py-2 rounded-xl border-[1.5px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${isSelected ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm' : 'bg-slate-50/70 border-slate-200/80 text-slate-600 hover:border-emerald-700 hover:text-emerald-900'}`}>{item}</button>;
+              return <button key={item} type="button" aria-pressed={isSelected} onClick={() => onCommuteChange(item)} className={`px-3.5 py-2 rounded-xl border-[1.5px] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition ${isSelected ? 'bg-emerald-800 border-emerald-800 text-white shadow-sm' : 'bg-slate-50/70 border-slate-200/80 text-slate-700 hover:border-emerald-700 hover:text-emerald-900'}`}>{item}</button>;
             })}
           </div>
         </div>

@@ -45,6 +45,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
               }`}
             >
               <span
+                aria-hidden="true"
                 className={`w-2 h-2 rounded-full ${
                   chatSource === 'gemini' ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
@@ -52,7 +53,10 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
               {chatSource === 'gemini' ? 'Live Gemini AI' : 'Fallback Mode'}
             </span>
           )}
-          <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full">
+          <span
+            id="chat-context-badge"
+            className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full"
+          >
             Context: {city} · AQI {aqi} · {profile}
           </span>
         </div>
@@ -77,17 +81,23 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
 
       {/* Chat Input */}
       <form
+        aria-label="Ask the Air Assistant"
+        aria-busy={loading}
         onSubmit={(e) => {
           e.preventDefault();
           sendMessage(input);
         }}
         className="flex gap-2.5"
       >
+        <label htmlFor="chat-question-input" className="sr-only">
+          Ask a question about your local air quality
+        </label>
         <input
+          id="chat-question-input"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          aria-label="Ask a question about your local air quality"
+          aria-describedby="chat-context-badge"
           placeholder="Ask a question (e.g., Can my kids play outside at 4 PM?)"
           className="w-full rounded-xl border-[1.5px] border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition"
         />

@@ -62,10 +62,12 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   const plan = await fs.readFile(path.join(root, 'components/ActionPlanSection.jsx'), 'utf8');
   const planCard = await fs.readFile(path.join(root, 'components/PlanCard.jsx'), 'utf8');
   const chatList = await fs.readFile(path.join(root, 'components/ChatMessageList.jsx'), 'utf8');
+  const chat = await fs.readFile(path.join(root, 'components/AirAssistantChat.jsx'), 'utf8');
   const impact = await fs.readFile(path.join(root, 'components/ImpactBanner.jsx'), 'utf8');
   const globals = await fs.readFile(path.join(root, 'app/globals.css'), 'utf8');
   assert.match(globals, /:focus-visible\s*\{/);
   assert.match(globals, /outline:\s*2px solid #047857/);
+  assert.match(globals, /@media\s*\(forced-colors:\s*active\)/);
   assert.match(globals, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(layout, /<html lang="en">/);
   assert.match(layout, /Skip to main content/);
@@ -78,6 +80,9 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(locationAutocomplete, /role="combobox"/);
   assert.match(locationAutocomplete, /aria-controls="location-suggestions-list"/);
   assert.match(setup, /aria-pressed=\{isSelected\}/);
+  assert.match(setup, /aria-labelledby="household-profile-label"/);
+  assert.match(setup, /aria-labelledby="commute-label"/);
+  assert.doesNotMatch(setup, /text-slate-500/);
   assert.match(locationAutocomplete, /aria-describedby=/);
   assert.match(locationAutocomplete, /aria-activedescendant/);
   assert.match(locationDropdown, /aria-selected/);
@@ -87,8 +92,11 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(locationAutocomplete, /ArrowDown/);
   assert.match(locationAutocomplete, /ArrowUp/);
   assert.match(setup, /focus-visible:ring-2/);
+  assert.match(chat, /htmlFor="chat-question-input"/);
+  assert.match(chat, /aria-describedby="chat-context-badge"/);
   assert.match(chatList, /role="log"/);
   assert.match(chatList, /tabIndex=\{0\}/);
   assert.match(chatList, /aria-label="Chat message history"/);
+  assert.match(chatList, /aria-relevant="additions text"/);
   assert.match(chatList, /aria-live="polite"/);
 });
