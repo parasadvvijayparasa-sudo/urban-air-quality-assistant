@@ -4,6 +4,7 @@ import { callGeminiWithFallback } from '../../../lib/gemini.js';
 import { logWarn } from '../../../lib/logger.js';
 import { buildChatSystemInstruction } from '../../../lib/prompts.js';
 import {
+  getGuardErrorInit,
   parseHouseholdContext,
   parseProtectedJsonPost,
   sanitizeText,
@@ -32,10 +33,7 @@ export async function POST(request) {
     rateLimitMessage: 'Too many chat requests. Please wait a moment and try again.',
   });
   if (!guard.ok) {
-    const headers = guard.retryAfterSeconds
-      ? { 'Retry-After': String(guard.retryAfterSeconds) }
-      : undefined;
-    return NextResponse.json({ error: guard.error }, { status: guard.status, headers });
+    return NextResponse.json({ error: guard.error }, getGuardErrorInit(guard));
   }
 
   const { message, context, history } = parseChatInput(guard.body);

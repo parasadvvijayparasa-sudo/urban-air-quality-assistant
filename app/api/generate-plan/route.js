@@ -4,6 +4,7 @@ import { callGeminiWithFallback, validatePlanStructure } from '../../../lib/gemi
 import { logWarn } from '../../../lib/logger.js';
 import { buildPlanPrompt } from '../../../lib/prompts.js';
 import {
+  getGuardErrorInit,
   parseHouseholdContext,
   parseProtectedJsonPost,
   TTLCache,
@@ -16,10 +17,7 @@ const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 export async function POST(request) {
   const guard = await parseProtectedJsonPost(request, { ratePrefix: 'plan' });
   if (!guard.ok) {
-    const headers = guard.retryAfterSeconds
-      ? { 'Retry-After': String(guard.retryAfterSeconds) }
-      : undefined;
-    return NextResponse.json({ error: guard.error }, { status: guard.status, headers });
+    return NextResponse.json({ error: guard.error }, getGuardErrorInit(guard));
   }
 
   const input = parseHouseholdContext(guard.body);

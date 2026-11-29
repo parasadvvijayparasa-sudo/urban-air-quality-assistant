@@ -4,19 +4,14 @@
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "error",
-    "complexity": ["warn", 12],
+    "complexity": ["error", 12],
     "max-depth": ["error", 4],
     "eqeqeq": ["error", "always", { "null": "ignore" }],
     "prefer-const": "error",
     "no-var": "error",
+    "no-duplicate-imports": "error",
+    "no-implicit-coercion": "error",
+    "object-shorthand": "error",
     "no-console": ["warn", { "allow": ["warn", "error"] }]
-  },
-  "overrides": [
-    {
-      "files": ["lib/fallback.js", "lib/gemini.js"],
-      "rules": {
-        "complexity": "off"
-      }
-    }
-  ]
+  }
 }

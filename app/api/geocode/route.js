@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server.js';
-import { enforceRateLimit, sanitizeText, TTLCache } from '../../../lib/security.js';
+import {
+  enforceRateLimit,
+  getGuardErrorInit,
+  sanitizeText,
+  TTLCache,
+} from '../../../lib/security.js';
 import { forwardGeocode, reverseGeocode } from '../../../lib/geocode.js';
 import { logWarn } from '../../../lib/logger.js';
 
@@ -75,10 +80,7 @@ export async function GET(request) {
     message: 'Too many location requests. Please wait a moment.',
   });
   if (!rate.ok) {
-    return NextResponse.json(
-      { error: rate.error, results: [] },
-      { status: rate.status, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
-    );
+    return NextResponse.json({ error: rate.error, results: [] }, getGuardErrorInit(rate));
   }
 
   const { searchParams } = new URL(request.url);
