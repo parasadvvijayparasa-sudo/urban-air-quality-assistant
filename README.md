@@ -1,4 +1,5 @@
 # Urban Air Quality Assistant
+![CI Status](https://github.com/parasadvvijayparasa-sudo/urban-air-quality-assistant/actions/workflows/ci.yml/badge.svg)
 
 **H2S × Google for Developers PromptWars — Challenge 06**  
 **Live Deployment:** [https://urban-air-quality-assistant-alpha.vercel.app](https://urban-air-quality-assistant-alpha.vercel.app)
