@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { POST as generatePlanPost } from '../app/api/generate-plan/route.js';
 import { POST as chatPost } from '../app/api/chat/route.js';
 import { GET as geocodeGet } from '../app/api/geocode/route.js';
-
+process.env.TRUST_PROXY = 'true';
 function makeJsonRequest(url, body, ip = '10.0.0.1') {
   return new Request(url, {
     method: 'POST',
