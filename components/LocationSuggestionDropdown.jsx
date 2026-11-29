@@ -10,7 +10,10 @@ export default function LocationSuggestionDropdown({
   onSelect,
 }) {
   return (
-    <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl border border-slate-200/80 bg-white shadow-lg overflow-hidden">
+    <div
+      aria-busy={searchingPlaces}
+      className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl border border-slate-200/80 bg-white shadow-lg overflow-hidden"
+    >
       {searchingPlaces && suggestions.length === 0 ? (
         <div role="status" aria-live="polite" className="px-4 py-3 text-xs text-slate-600 flex items-center gap-2">
           <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />

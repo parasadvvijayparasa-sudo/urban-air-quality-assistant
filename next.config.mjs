@@ -45,7 +45,13 @@ const nextConfig = {
 
     return [
       { source: '/(.*)', headers },
-      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Pragma', value: 'no-cache' },
+        ],
+      },
     ];
   },
 };

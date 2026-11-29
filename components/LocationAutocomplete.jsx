@@ -8,6 +8,63 @@ import LocationActionButtons from './LocationActionButtons';
 import LocationMapPreview from './LocationMapPreview';
 import LocationSuggestionDropdown from './LocationSuggestionDropdown';
 
+function createAutocompleteKeyHandler({
+  suggestions,
+  activeIndex,
+  showDropdown,
+  setShowDropdown,
+  setActiveIndex,
+  chooseSuggestion,
+}) {
+  return (event) => {
+    if (event.key === 'Escape') {
+      setShowDropdown(false);
+      setActiveIndex(-1);
+      return;
+    }
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0) {
+      event.preventDefault();
+      setShowDropdown(true);
+      setActiveIndex((index) => getNextAutocompleteIndex(index, suggestions.length, event.key));
+      return;
+    }
+    const targetSuggestion = suggestions[activeIndex >= 0 ? activeIndex : 0];
+    if (event.key === 'Enter' && showDropdown && targetSuggestion) {
+      event.preventDefault();
+      chooseSuggestion(targetSuggestion);
+    }
+  };
+}
+
+function useDismissOnOutsideClick(containerRef, setOpen) {
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [containerRef, setOpen]);
+}
+
+function LocationLabel({ liveAqiInfo }) {
+  return (
+    <label
+      htmlFor="city-input"
+      className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-900"
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <MapPin className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+        Your Village, Town, or City
+      </span>
+      <span id="city-helper" className="text-xs font-medium text-slate-600">
+        {formatLiveAqiHelper(liveAqiInfo)}
+      </span>
+    </label>
+  );
+}
+
 /** Location combobox with geocoded suggestions, keyboard navigation, GPS, and map preview. */
 export default function LocationAutocomplete({
   city,
@@ -27,15 +84,7 @@ export default function LocationAutocomplete({
   const { suggestions, setSuggestions, searchingPlaces, activeIndex, setActiveIndex } =
     useCitySuggestions(city, skipNextFetchRef);
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  useDismissOnOutsideClick(containerRef, setShowDropdown);
 
   const chooseSuggestion = (place) => {
     const selectedCity = place.shortName || place.label || '';
@@ -47,41 +96,20 @@ export default function LocationAutocomplete({
     onSelectPlace(place);
   };
 
-  const handleKeyDown = (event) => {
-    if (event.key === 'Escape') {
-      setShowDropdown(false);
-      setActiveIndex(-1);
-      return;
-    }
-    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0) {
-      event.preventDefault();
-      setShowDropdown(true);
-      setActiveIndex((index) => getNextAutocompleteIndex(index, suggestions.length, event.key));
-      return;
-    }
-    const targetSuggestion = suggestions[activeIndex >= 0 ? activeIndex : 0];
-    if (event.key === 'Enter' && showDropdown && targetSuggestion) {
-      event.preventDefault();
-      chooseSuggestion(targetSuggestion);
-    }
-  };
+  const handleKeyDown = createAutocompleteKeyHandler({
+    suggestions,
+    activeIndex,
+    showDropdown,
+    setShowDropdown,
+    setActiveIndex,
+    chooseSuggestion,
+  });
 
   const isExpanded = showDropdown && (searchingPlaces || suggestions.length > 0);
 
   return (
     <div className="md:col-span-2 flex flex-col gap-2" ref={containerRef}>
-      <label
-        htmlFor="city-input"
-        className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-900"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <MapPin className="w-4 h-4 text-emerald-800" aria-hidden="true" />
-          Your Village, Town, or City
-        </span>
-        <span id="city-helper" className="text-xs font-medium text-slate-600">
-          {formatLiveAqiHelper(liveAqiInfo)}
-        </span>
-      </label>
+      <LocationLabel liveAqiInfo={liveAqiInfo} />
       <div className="relative flex flex-col sm:flex-row gap-2.5">
         <div className="relative w-full">
           <input

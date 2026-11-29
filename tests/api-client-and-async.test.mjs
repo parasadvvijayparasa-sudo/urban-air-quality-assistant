@@ -7,7 +7,7 @@ import {
   formatLiveAqiHelper,
   getNextAutocompleteIndex,
 } from '../lib/locationAutocomplete.js';
-import { forwardGeocode } from '../lib/geocode.js';
+import { forwardGeocode, reverseGeocode } from '../lib/geocode.js';
 
 test('fetchJson and postJson standardize success, HTTP errors, malformed JSON, network failures, and aborts', async () => {
   const originalFetch = globalThis.fetch;
@@ -150,4 +150,27 @@ test('forwardGeocode uses Google results when available and falls back to Nomina
   });
   assert.equal(fallbackRes.provider, 'nominatim');
   assert.equal(fallbackRes.results[0].lat, 28.65);
+
+  const shortRes = await forwardGeocode({ q: 'a', googleKey: 'test-key' });
+  assert.deepEqual(shortRes, { results: [], provider: 'google' });
+
+  let revCalls = 0;
+  const revFallback = await reverseGeocode({
+    lat: 28.65,
+    lon: 76.68,
+    googleKey: 'test-key',
+    fetchImpl: async () => {
+      revCalls += 1;
+      if (revCalls === 1) return { ok: false, status: 500 };
+      return {
+        ok: true,
+        json: async () => ({
+          display_name: 'Kulana, Jhajjar, Haryana, India',
+          address: { village: 'Kulana', state: 'Haryana', country: 'India' },
+        }),
+      };
+    },
+  });
+  assert.equal(revFallback.provider, 'nominatim');
+  assert.equal(revFallback.result.shortName, 'Kulana, Haryana, India');
 });

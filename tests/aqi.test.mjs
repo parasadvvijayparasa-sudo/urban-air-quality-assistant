@@ -14,6 +14,14 @@ test('fetchLiveAqi rejects empty city input', async () => {
 });
 
 test('fetchLiveAqiByCoords handles Open-Meteo non-OK and missing data errors', async () => {
+  await assert.rejects(
+    () => fetchLiveAqiByCoords({ lat: 95, lon: 77.01, resolvedName: 'Invalid' }),
+    /Invalid location coordinates/i
+  );
+  await assert.rejects(
+    () => fetchLiveAqiByCoords({ lat: Number.NaN, lon: 77.01, resolvedName: 'Invalid' }),
+    /Invalid location coordinates/i
+  );
   const originalFetch = globalThis.fetch;
 
   try {

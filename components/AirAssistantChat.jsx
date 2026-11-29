@@ -10,6 +10,24 @@ const STARTER_PROMPTS = [
   'Which mask is best for my commute?',
 ];
 
+function ChatStarterPrompts({ loading, onSelect }) {
+  return (
+    <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Quick question suggestions">
+      {STARTER_PROMPTS.map((q) => (
+        <button
+          key={q}
+          type="button"
+          disabled={loading}
+          onClick={() => onSelect(q)}
+          className="text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200/80 bg-slate-50 text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition"
+        >
+          {q}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Follow-up Q&A panel backed by /api/chat with live household & AQI context. */
 export default function AirAssistantChat({ city, profile, commute, aqi }) {
   const { messages, input, setInput, loading, chatSource, sendMessage } = useAirChat({
@@ -62,20 +80,7 @@ export default function AirAssistantChat({ city, profile, commute, aqi }) {
         </div>
       </div>
 
-      {/* Quick Starter Prompts */}
-      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Quick question suggestions">
-        {STARTER_PROMPTS.map((q) => (
-          <button
-            key={q}
-            type="button"
-            disabled={loading}
-            onClick={() => sendMessage(q)}
-            className="text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200/80 bg-slate-50 text-emerald-800 hover:bg-emerald-50 hover:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition"
-          >
-            {q}
-          </button>
-        ))}
-      </div>
+      <ChatStarterPrompts loading={loading} onSelect={sendMessage} />
 
       <ChatMessageList messages={messages} loading={loading} />
 

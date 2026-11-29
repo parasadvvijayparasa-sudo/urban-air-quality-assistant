@@ -48,7 +48,24 @@ test('next.config.mjs configures CSP and required HTTP security headers', async 
   assert.equal(headers['Origin-Agent-Cluster'], '?1');
   const apiRule = headerRules.find((rule) => rule.source === '/api/:path*');
   assert.ok(apiRule);
-  assert.equal(Object.fromEntries(apiRule.headers.map((header) => [header.key, header.value]))['Cache-Control'], 'no-store');
+  const apiHeaders = Object.fromEntries(apiRule.headers.map((header) => [header.key, header.value]));
+  assert.equal(apiHeaders['Cache-Control'], 'no-store');
+  assert.equal(apiHeaders['Pragma'], 'no-cache');
+
+  const originalEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    const prodModule = await import(`../next.config.mjs?env=prod-${Date.now()}`);
+    const prodRules = await prodModule.default.headers();
+    const prodHeaders = Object.fromEntries(prodRules[0].headers.map((header) => [header.key, header.value]));
+    assert.equal(
+      prodHeaders['Strict-Transport-Security'],
+      'max-age=31536000; includeSubDomains'
+    );
+    assert.doesNotMatch(prodHeaders['Content-Security-Policy'], /unsafe-eval/);
+  } finally {
+    process.env.NODE_ENV = originalEnv;
+  }
 });
 
 test('UI includes semantic headings, landmarks, labels, keyboard focus, and live status', async () => {

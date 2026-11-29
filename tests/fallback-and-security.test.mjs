@@ -259,3 +259,41 @@ test('validateJsonRequest, readJsonBody, and checkRateLimit enforce bounds and e
   const afterEvict = checkRateLimit('evict:fresh', { limit: 10, windowMs: 60_000, globalLimit: 100000 });
   assert.equal(afterEvict.allowed, true);
 });
+
+test('readJsonBody strips prototype-pollution keys and TTLCache cleans up failed factories', async () => {
+  const maliciousPayload = '{"city":"Delhi","__proto__":{"polluted":true},"constructor":{"bad":1},"prototype":{"x":1}}';
+  const req = new Request('http://localhost/api/test', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: maliciousPayload,
+  });
+  const parsed = await readJsonBody(req);
+  assert.equal(parsed.ok, true);
+  assert.equal(Object.hasOwn(parsed.body, '__proto__'), false);
+  assert.equal(Object.hasOwn(parsed.body, 'constructor'), false);
+  assert.equal(Object.hasOwn(parsed.body, 'prototype'), false);
+  assert.equal({}.polluted, undefined);
+
+  assert.deepEqual(validateSameOrigin(null), { ok: true });
+  assert.deepEqual(
+    validateSameOrigin({
+      headers: new Headers({
+        origin: 'https://app.example.com',
+        'x-forwarded-host': 'app.example.com',
+      }),
+    }),
+    { ok: true }
+  );
+
+  const cache = new TTLCache(10);
+  await assert.rejects(
+    () =>
+      cache.getOrCreate('fail-key', async () => {
+        throw new Error('boom');
+      }),
+    /boom/
+  );
+  const recovered = await cache.getOrCreate('fail-key', async () => 'recovered');
+  assert.equal(recovered.value, 'recovered');
+  assert.equal(recovered.cached, false);
+});
