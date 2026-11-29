@@ -16,7 +16,10 @@ const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 export async function POST(request) {
   const guard = await parseProtectedJsonPost(request, { ratePrefix: 'plan' });
   if (!guard.ok) {
-    return NextResponse.json({ error: guard.error }, { status: guard.status });
+    const headers = guard.retryAfterSeconds
+      ? { 'Retry-After': String(guard.retryAfterSeconds) }
+      : undefined;
+    return NextResponse.json({ error: guard.error }, { status: guard.status, headers });
   }
 
   const input = parseHouseholdContext(guard.body);

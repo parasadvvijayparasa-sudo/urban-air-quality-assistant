@@ -26,6 +26,7 @@ test('autocomplete selection and keyboard state handle stale and boundary cases'
 });
 
 test('next.config.mjs configures CSP and required HTTP security headers', async () => {
+  assert.equal(nextConfig.poweredByHeader, false);
   const headerRules = await nextConfig.headers();
   assert.ok(Array.isArray(headerRules) && headerRules.length > 0);
   const headers = Object.fromEntries(headerRules[0].headers.map((header) => [header.key, header.value]));
@@ -33,12 +34,18 @@ test('next.config.mjs configures CSP and required HTTP security headers', async 
   assert.equal(headers['X-Frame-Options'], 'DENY');
   assert.equal(headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
   assert.match(headers['Permissions-Policy'], /geolocation=\(self\)/);
+  assert.match(headers['Permissions-Policy'], /payment=\(\)/);
   assert.match(headers['Content-Security-Policy'], /default-src 'self'/);
+  assert.match(headers['Content-Security-Policy'], /worker-src 'self'/);
+  assert.match(headers['Content-Security-Policy'], /manifest-src 'self'/);
   assert.doesNotMatch(headers['Content-Security-Policy'], /unsafe-eval/);
   assert.match(headers['Content-Security-Policy'], /openstreetmap/);
   assert.match(headers['Content-Security-Policy'], /open-meteo/);
   assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin');
   assert.equal(headers['Cross-Origin-Resource-Policy'], 'same-origin');
+  assert.equal(headers['X-DNS-Prefetch-Control'], 'off');
+  assert.equal(headers['X-Permitted-Cross-Domain-Policies'], 'none');
+  assert.equal(headers['Origin-Agent-Cluster'], '?1');
   const apiRule = headerRules.find((rule) => rule.source === '/api/:path*');
   assert.ok(apiRule);
   assert.equal(Object.fromEntries(apiRule.headers.map((header) => [header.key, header.value]))['Cache-Control'], 'no-store');
@@ -51,6 +58,7 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   const app = await fs.readFile(path.join(root, 'components/AirQualityAssistantApp.jsx'), 'utf8');
   const setup = await fs.readFile(path.join(root, 'components/SetupSection.jsx'), 'utf8');
   const locationAutocomplete = await fs.readFile(path.join(root, 'components/LocationAutocomplete.jsx'), 'utf8');
+  const locationDropdown = await fs.readFile(path.join(root, 'components/LocationSuggestionDropdown.jsx'), 'utf8');
   const plan = await fs.readFile(path.join(root, 'components/ActionPlanSection.jsx'), 'utf8');
   const planCard = await fs.readFile(path.join(root, 'components/PlanCard.jsx'), 'utf8');
   const chatList = await fs.readFile(path.join(root, 'components/ChatMessageList.jsx'), 'utf8');
@@ -72,10 +80,10 @@ test('UI includes semantic headings, landmarks, labels, keyboard focus, and live
   assert.match(setup, /aria-pressed=\{isSelected\}/);
   assert.match(locationAutocomplete, /aria-describedby=/);
   assert.match(locationAutocomplete, /aria-activedescendant/);
-  assert.match(locationAutocomplete, /aria-selected/);
-  assert.match(locationAutocomplete, /role="none"/);
-  assert.match(locationAutocomplete, /role="option"/);
-  assert.doesNotMatch(locationAutocomplete, /<li[^>]+role="option"[^>]*>\s*<button/);
+  assert.match(locationDropdown, /aria-selected/);
+  assert.match(locationDropdown, /role="none"/);
+  assert.match(locationDropdown, /role="option"/);
+  assert.doesNotMatch(locationDropdown, /<li[^>]+role="option"[^>]*>\s*<button/);
   assert.match(locationAutocomplete, /ArrowDown/);
   assert.match(locationAutocomplete, /ArrowUp/);
   assert.match(setup, /focus-visible:ring-2/);

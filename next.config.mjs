@@ -5,6 +5,7 @@ const scriptSources = ["'self'", "'unsafe-inline'"];
 if (isDevelopment) scriptSources.push("'unsafe-eval'");
 
 const nextConfig = {
+  poweredByHeader: false,
   async headers() {
     const csp = [
       "default-src 'self'",
@@ -13,6 +14,8 @@ const nextConfig = {
       "img-src 'self' data: https://*.openstreetmap.org",
       "connect-src 'self' https://*.open-meteo.com https://*.openstreetmap.org",
       "frame-src 'self' https://*.openstreetmap.org",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
@@ -25,9 +28,16 @@ const nextConfig = {
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+      {
+        key: 'Permissions-Policy',
+        value:
+          'camera=(), microphone=(), geolocation=(self), payment=(), usb=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=()',
+      },
       { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
       { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+      { key: 'X-DNS-Prefetch-Control', value: 'off' },
+      { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+      { key: 'Origin-Agent-Cluster', value: '?1' },
     ];
     if (process.env.NODE_ENV === 'production') {
       headers.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' });

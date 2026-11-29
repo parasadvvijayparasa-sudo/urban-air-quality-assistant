@@ -9,6 +9,8 @@ import {
   readJsonBody,
   sanitizeText,
   TTLCache,
+  validateJsonRequest,
+  validateSameOrigin,
 } from '../lib/security.js';
 
  test('buildMockPlan returns 3 categories with 3 cards each and quantified impact badges', () => {
@@ -131,4 +133,129 @@ test('parseProtectedJsonPost enforces JSON content-type, object payload, and val
   const validRes = await parseProtectedJsonPost(validReq, { ratePrefix: 'test-post' });
   assert.equal(validRes.ok, true);
   assert.deepEqual(validRes.body, { city: 'Hyderabad', aqi: 120 });
+});
+
+test('validateSameOrigin blocks cross-site and mismatched origins while allowing same-origin', async () => {
+  assert.deepEqual(
+    validateSameOrigin({ headers: new Headers({ 'sec-fetch-site': 'cross-site' }) }),
+    { ok: false, status: 403, error: 'Cross-site requests are not allowed.' }
+  );
+  assert.deepEqual(
+    validateSameOrigin({
+      headers: new Headers({ origin: 'https://evil.example', host: 'urban-air.vercel.app' }),
+    }),
+    { ok: false, status: 403, error: 'Cross-origin requests are not allowed.' }
+  );
+  assert.deepEqual(
+    validateSameOrigin({
+      headers: new Headers({ origin: 'not-a-valid-url', host: 'urban-air.vercel.app' }),
+    }),
+    { ok: false, status: 403, error: 'Invalid request origin.' }
+  );
+  assert.deepEqual(
+    validateSameOrigin({
+      headers: new Headers({
+        'sec-fetch-site': 'same-origin',
+        origin: 'https://urban-air.vercel.app',
+        host: 'urban-air.vercel.app',
+      }),
+    }),
+    { ok: true }
+  );
+
+  const crossSitePost = await parseProtectedJsonPost(
+    new Request('http://localhost/api/test', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sec-fetch-site': 'cross-site',
+        'x-real-ip': '10.0.0.104',
+      },
+      body: JSON.stringify({ city: 'Delhi' }),
+    }),
+    { ratePrefix: 'test-post' }
+  );
+  assert.equal(crossSitePost.ok, false);
+  assert.equal(crossSitePost.status, 403);
+});
+
+test('buildMockPlan and buildMockChatReply cover all commute, AQI severity, and topic branches', () => {
+  const busPlan = buildMockPlan({
+    city: 'Delhi',
+    profile: 'Older Parents / Grandparents',
+    commute: 'Bus / Metro',
+    aqi: 400,
+    aqiLabel: 'Severe Air',
+  });
+  assert.equal(busPlan.summary.co2SavedKg, 1.6);
+  assert.equal(busPlan.summary.pm25ReductionPercent, 48);
+
+  const homePlan = buildMockPlan({
+    city: 'Jhajjar',
+    profile: 'Breathing Issues / Asthma',
+    commute: 'Stay at Home',
+    aqi: 180,
+    aqiLabel: 'Moderate',
+  });
+  assert.equal(homePlan.summary.co2SavedKg, 1.4);
+  assert.equal(homePlan.summary.pm25ReductionPercent, 34);
+
+  const otherCommutePlan = buildMockPlan({
+    city: 'Kulana',
+    profile: 'Custom',
+    commute: 'Walking',
+    aqi: 260,
+    aqiLabel: 'Poor Air',
+  });
+  assert.equal(otherCommutePlan.summary.co2SavedKg, 1.4);
+  assert.match(otherCommutePlan.categories[0].cards[1].title, /Morning Rush/i);
+
+  assert.match(
+    buildMockChatReply({ message: 'Can kids play outside?', context: { city: 'Delhi', aqi: 380 } }),
+    /stay indoors today/i
+  );
+  assert.match(
+    buildMockChatReply({ message: 'Can we walk outside?', context: { city: 'Delhi', aqi: 210 } }),
+    /1:30 PM to 4:00 PM/i
+  );
+  assert.match(
+    buildMockChatReply({ message: 'How to make a diy box fan purifier?', context: { city: 'Delhi', aqi: 300 } }),
+    /MERV-13/i
+  );
+  assert.match(
+    buildMockChatReply({ message: 'Which mask for car commute?', context: { city: 'Delhi', aqi: 300 } }),
+    /N95 or KN95/i
+  );
+  assert.match(
+    buildMockChatReply({ message: 'Should we open window while cooking?', context: { city: 'Delhi', aqi: 300 } }),
+    /wet mop/i
+  );
+});
+
+test('validateJsonRequest, readJsonBody, and checkRateLimit enforce bounds and evict buckets', async () => {
+  const negLen = validateJsonRequest({
+    headers: new Headers({ 'content-type': 'application/json', 'content-length': '-5' }),
+  });
+  assert.equal(negLen.ok, false);
+  assert.equal(negLen.status, 400);
+
+  const hugeLen = validateJsonRequest({
+    headers: new Headers({ 'content-type': 'application/json', 'content-length': '999999' }),
+  });
+  assert.equal(hugeLen.ok, false);
+  assert.equal(hugeLen.status, 413);
+
+  const hugeBody = await readJsonBody({ headers: new Headers({ 'content-length': '999999' }) });
+  assert.equal(hugeBody.ok, false);
+  assert.equal(hugeBody.status, 413);
+
+  const missingBody = await readJsonBody({ headers: new Headers(), body: null });
+  assert.equal(missingBody.ok, false);
+  assert.equal(missingBody.status, 400);
+
+  for (let i = 0; i < 5005; i += 1) {
+    checkRateLimit(`evict:${i}`, { limit: 10, windowMs: 60_000, globalLimit: 100000 });
+  }
+  const afterEvict = checkRateLimit('evict:fresh', { limit: 10, windowMs: 60_000, globalLimit: 100000 });
+  assert.equal(afterEvict.allowed, true);
 });

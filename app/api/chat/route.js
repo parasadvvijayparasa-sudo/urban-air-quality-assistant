@@ -32,7 +32,10 @@ export async function POST(request) {
     rateLimitMessage: 'Too many chat requests. Please wait a moment and try again.',
   });
   if (!guard.ok) {
-    return NextResponse.json({ error: guard.error }, { status: guard.status });
+    const headers = guard.retryAfterSeconds
+      ? { 'Retry-After': String(guard.retryAfterSeconds) }
+      : undefined;
+    return NextResponse.json({ error: guard.error }, { status: guard.status, headers });
   }
 
   const { message, context, history } = parseChatInput(guard.body);

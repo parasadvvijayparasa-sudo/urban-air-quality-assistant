@@ -19,7 +19,7 @@ export default function LocationMapPreview({ coords, city }) {
         <a
           href={`https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lon}#map=13/${coords.lat}/${coords.lon}`}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           aria-label={`Open map for ${displayName} in a new tab`}
           className="inline-flex items-center gap-1 font-semibold text-emerald-800 hover:underline shrink-0"
         >
@@ -31,6 +31,8 @@ export default function LocationMapPreview({ coords, city }) {
         src={mapEmbedUrl}
         className="w-full h-44 border-0 block"
         loading="lazy"
+        sandbox="allow-scripts allow-same-origin"
+        referrerPolicy="no-referrer"
       />
     </div>
   );

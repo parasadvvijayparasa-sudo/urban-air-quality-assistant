@@ -67,4 +67,30 @@ test('validatePlanStructure accepts valid plans and rejects invalid or unbounded
   const duplicateCategory = structuredClone(validPlan);
   duplicateCategory.categories[1].id = 'routine';
   assert.throws(() => validatePlanStructure(duplicateCategory), /category/i);
+  assert.throws(() => validatePlanStructure(null), /not an object/i);
+  assert.throws(() => validatePlanStructure([]), /not an object/i);
+  assert.throws(
+    () => validatePlanStructure({ summary: validPlan.summary, categories: [] }),
+    /exactly 3 categories/i
+  );
+});
+
+test('callGeminiWithFallback handles empty candidate text and non-JSON error responses', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return { ok: false, status: 500, json: async () => { throw new Error('not json'); } };
+      }
+      return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '   ' }] } }] }) };
+    };
+    await assert.rejects(
+      () => callGeminiWithFallback({ apiKey: 'test-key', body: {} }),
+      /Empty response from/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
